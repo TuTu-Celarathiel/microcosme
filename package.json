@@ -1,0 +1,23 @@
+{
+  "name": "simulation-de-la-vie",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulation d'écosystème cellulaire (noyau sans page, testable sous Node)",
+  "scripts": {
+    "test": "node tests/lancer.js",
+    "test:liste": "node tests/lancer.js --liste",
+    "test:organisation": "node tests/lancer.js organisation",
+    "test:reproductibilite": "node tests/lancer.js reproductibilite",
+    "test:lancement": "node tests/lancer.js lancement",
+    "test:biologie": "node tests/lancer.js biologie",
+    "test:nutrition": "node tests/lancer.js nutrition",
+    "test:physique": "node tests/lancer.js physique",
+    "test:environnement": "node tests/lancer.js environnement",
+    "test:persistance": "node tests/lancer.js persistance",
+    "test:energie": "node tests/lancer.js energie",
+    "test:pages": "node tests/pages_index.js && node tests/pages_batch.js"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}

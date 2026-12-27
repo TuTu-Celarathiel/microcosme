@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Abysse — Simulation évolutive</title>
+	<link rel="stylesheet" href="style.css">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="https://unpkg.com/uplot@1.6.24/dist/uPlot.min.css">
+	<script src="https://unpkg.com/uplot@1.6.24/dist/uPlot.iife.min.js"></script>
+</head>
+<body>
+
+	<div class="app">
+
+		<!-- ===================== BANDEAU D'INSTRUMENTS ===================== -->
+		<header class="topbar">
+			<div class="topbar-brand">
+				<span class="brand-dot" id="dotEtat" aria-hidden="true"></span>
+				<h1>Abysse <span class="brand-sub">simulation évolutive</span></h1>
+			</div>
+
+			<div class="topbar-readouts" aria-label="Lecture rapide de l'état du monde">
+				<div class="readout">
+					<span class="readout-label">Cycle</span>
+					<span class="readout-value" id="hudCycle">—</span>
+				</div>
+				<div class="readout">
+					<span class="readout-label">Population</span>
+					<span class="readout-value" id="hudPopulation">—</span>
+				</div>
+				<div class="readout">
+					<span class="readout-label">Graine</span>
+					<span class="readout-value" id="hudGraine">—</span>
+				</div>
+			</div>
+
+			<!-- Actions : chargement, snapshots, export. InterfaceEnregistreur.js y ajoute Snapshot, Export CSV et l'indicateur d'enregistrement -->
+			<div class="topbar-actions" id="controles">
+				<button id="btnCharger" class="btn btn-ghost">📂 Charger un snapshot</button>
+				<input type="file" id="inputFichier" accept=".json">
+			</div>
+
+			<button id="btnNouveauMonde" class="btn btn-ghost" aria-haspopup="dialog" aria-controls="ecranLancement">
+				🚀 Nouveau monde
+			</button>
+
+			<button id="btnOptions" class="btn btn-ghost" aria-haspopup="dialog" aria-controls="modalOptions">
+				⚙ Options
+			</button>
+		</header>
+
+		<!-- ===================== CORPS : réglages | simulation | statistiques | cellule sélectionnée ===================== -->
+		<main class="layout">
+
+			<!-- ---------- COLONNE GAUCHE : réglages du monde, en sections (chacune se replie ; --accent = couleur de la section) ---------- -->
+			<aside class="col col-left" aria-label="Réglages du monde">
+
+				<details class="panel section" style="--accent: var(--cyan)" open>
+					<summary><span class="section-icone" aria-hidden="true">⏱</span><span class="section-titre">Simulation</span></summary>
+					<div class="panel-body">
+						<div class="control">
+							<div class="control-row">
+								<label for="sliderVitesse">Vitesse</label>
+								<button id="btnPausePlay" class="btn btn-primary btn-pause">⏸ Pause</button>
+							</div>
+							<input type="range" id="sliderVitesse" class="slider-vitesse" min="1" max="100" value="1">
+							<div class="vitesse-zones" aria-hidden="true"><span>avec affichage</span><span>sans affichage</span></div>
+							<!-- 🐢 (x) : apparaît quand la machine n'arrive pas à suivre la vitesse demandée ; x = vitesse réellement obtenue -->
+							<div class="control-value">
+								<span id="indicateurRalenti" class="ralenti" role="status" hidden><span class="ralenti-tortue" aria-hidden="true">🐢</span><span>(<span id="valeurVitesseReelle">1</span>x)</span></span>
+								<span id="valeurVitesse">1x</span>
+							</div>
+						</div>
+					</div>
+				</details>
+
+				<details class="panel section" style="--accent: var(--amber)">
+					<summary><span class="section-icone" aria-hidden="true">☀️</span><span class="section-titre">Lumière</span></summary>
+					<div class="panel-body">
+						<div class="control">
+							<div class="control-row">
+								<label for="sliderLumiere">Luminosité (pic)</label>
+								<div class="mode-toggle">
+									<button id="btnLumiereManuel" class="btn-mode actif" data-mode="manuel">Manuel</button>
+									<button id="btnLumiereAuto" class="btn-mode" data-mode="auto">🌗 Cycle</button>
+								</div>
+							</div>
+							<!-- La barre se colore selon la lumière globale (voir couleurLumiere dans InterfaceSimulation.js, appliquée par main.js) -->
+							<input type="range" id="sliderLumiere" class="slider-lumiere" min="0" max="200" value="100">
+							<div class="lumiere-echelle" aria-hidden="true"><span>0%</span><span>100%</span><span>200%</span></div>
+							<div class="control-value">
+								<span id="valeurLumiere">100%</span>
+								<span id="indicateurJourNuit" class="pill" hidden>☀️ Jour</span>
+							</div>
+						</div>
+					</div>
+				</details>
+
+				<details class="panel section" style="--accent: #d2a679">
+					<summary><span class="section-icone" aria-hidden="true">🌧️</span><span class="section-titre">Sédiments</span></summary>
+					<div class="panel-body">
+						<div class="control">
+							<div class="control-row">
+								<label for="sliderSediment">Pluie de sédiments</label>
+								<div class="mode-toggle">
+									<button id="btnSedimentManuel" class="btn-mode actif" data-mode="manuel">Manuel</button>
+									<button id="btnSedimentAuto" class="btn-mode" data-mode="auto">🌩️ Tempêtes</button>
+								</div>
+							</div>
+							<input type="range" id="sliderSediment" min="0" max="100" value="0">
+							<div class="control-value">
+								<span id="valeurSediment">0%</span>
+								<span id="indicateurTempete" class="pill" hidden>🌊 Calme</span>
+							</div>
+							<label class="checkbox-row">
+								<input type="checkbox" id="checkCascade">
+								<span>🌋 Cascade — point chaud, dérive lente</span>
+							</label>
+						</div>
+					</div>
+				</details>
+
+				<details class="panel section" style="--accent: #4aa3df">
+					<summary><span class="section-icone" aria-hidden="true">🌊</span><span class="section-titre">Eau et physique</span></summary>
+					<div class="panel-body">
+						<div class="control">
+							<div class="control-row">
+								<label for="sliderCourant">Courant marin (gyres)</label>
+							</div>
+							<input type="range" id="sliderCourant" min="0" max="100" value="0">
+							<div class="control-value"><span id="valeurCourant">0%</span></div>
+						</div>
+
+						<div class="control">
+							<div class="control-row">
+								<label for="sliderGravite">Gravité</label>
+							</div>
+							<input type="range" id="sliderGravite" min="0" max="200" value="50">
+							<div class="control-value"><span id="valeurGravite">50%</span></div>
+						</div>
+					</div>
+				</details>
+
+				<details class="panel section" style="--accent: var(--coral)">
+					<summary><span class="section-icone" aria-hidden="true">🌋</span><span class="section-titre">Chimiosynthèse</span></summary>
+					<div class="panel-body">
+						<div class="control">
+							<div class="control-row">
+								<label for="sliderSources">Sources hydrothermales</label>
+							</div>
+							<input type="range" id="sliderSources" min="0" max="8" step="1" value="3">
+							<div class="control-value"><span id="valeurSources">3</span></div>
+						</div>
+
+						<div class="control">
+							<div class="control-row">
+								<label for="sliderSourcesIntensite">Intensité des sources</label>
+							</div>
+							<input type="range" id="sliderSourcesIntensite" min="0" max="300" value="100">
+							<div class="control-value"><span id="valeurSourcesIntensite">100%</span></div>
+						</div>
+					</div>
+				</details>
+
+				<details class="panel section" style="--accent: #b05cff">
+					<summary><span class="section-icone" aria-hidden="true">🧪</span><span class="section-titre">Azote</span></summary>
+					<div class="panel-body">
+						<div class="control">
+							<div class="control-row">
+								<label for="sliderAzote">Apport d'azote</label>
+							</div>
+							<input type="range" id="sliderAzote" min="0" max="300" value="100">
+							<div class="control-value"><span id="valeurAzote">100%</span></div>
+						</div>
+
+						<div class="control">
+							<div class="control-value" id="resumeAzote" title="Consommé par la photosynthèse, restitué par la matière morte et les remontées d'eau profonde"></div>
+						</div>
+					</div>
+				</details>
+
+				<details class="panel section" style="--accent: #5ce1a8">
+					<summary><span class="section-icone" aria-hidden="true">🛠️</span><span class="section-titre">Outils</span></summary>
+					<div class="panel-body">
+						<label class="checkbox-row"><input type="checkbox" class="case-outil" value="sediments"><span>🪨 Sédiments</span></label>
+						<label class="checkbox-row"><input type="checkbox" class="case-outil" value="azote"><span>🧪 Azote</span></label>
+						<label class="checkbox-row"><input type="checkbox" class="case-outil" value="ombre"><span>🌑 Ombre (un clic la fixe)</span></label>
+						<label class="checkbox-row"><input type="checkbox" class="case-outil" value="gomme"><span>🧽 Gomme à ombres</span></label>
+						<div class="control">
+							<div class="control-row"><label for="sliderZone">Taille de la zone</label></div>
+							<input type="range" id="sliderZone" min="15" max="150" value="60">
+						</div>
+					</div>
+				</details>
+
+			</aside>
+
+			<!-- ---------- COLONNE CENTRALE : simulation ---------- -->
+			<section class="col col-center">
+
+				<div class="viewport">
+					<!-- Boutons d'affichage, au-dessus du monde pour ne rien cacher -->
+					<div class="barre-monde">
+						<!-- Calque affiché au fond : où sont les ressources dont les cellules ont besoin (affichage seulement) -->
+						<div class="calques mode-toggle" role="group" aria-label="Ressources affichées au fond">
+							<button id="btnCalqueLumiere" class="btn-mode actif" type="button" title="Zones lumineuses">☀️ Lumière</button>
+							<button id="btnCalqueAzote" class="btn-mode" type="button" title="Concentration d'azote">🧪 Azote</button>
+							<button id="btnCalqueChimie" class="btn-mode" type="button" title="Énergie chimique des sources hydrothermales">🌋 Chimie</button>
+						</div>
+						<button id="btnModeVisu" onclick="toggleModeVisu()" class="btn btn-lignees">
+							🧬 Voir les lignées
+						</button>
+					</div>
+					<div class="scene">
+						<canvas id="ecosysteme" width="800" height="600"></canvas>
+						<div id="ecranSansAffichage" class="sans-affichage" hidden>
+							<strong>Simulation en cours, affichage coupé</strong>
+							<span id="resumeSansAffichage" role="status"></span>
+							<span class="sans-affichage-note">Gardez cet onglet visible : masqué, le navigateur suspend la simulation.</span>
+							<button id="btnRevoirMonde" type="button" class="btn btn-ghost">Revoir le monde (50x)</button>
+						</div>
+					</div>
+				</div>
+
+				<div class="panel graph-panel">
+					<div class="panel-header onglets" role="tablist">
+						<button type="button" role="tab" class="btn btn-ghost" id="ongletPopulation" aria-selected="true" aria-controls="vuePopulation">📈 Population</button>
+						<button type="button" role="tab" class="btn btn-ghost" id="ongletArbre" aria-selected="false" aria-controls="panneau-arbre">🌳 Arbre phylogénique</button>
+					</div>
+					<div class="panel-body vue-onglet" id="vuePopulation" role="tabpanel">
+						<div id="graph-container">
+							<div id="ma-legende-custom"></div>
+						</div>
+					</div>
+					<div class="panel-body vue-onglet" id="panneau-arbre" role="tabpanel" hidden>
+						<label style="display: block; margin-bottom: 8px"><input type="checkbox" id="arbreEteintes"> Montrer les éteintes</label>
+						<label style="display: block; margin-bottom: 8px"><input type="checkbox" id="arbreTypes"> Vue par types (regrouper les convergences)</label>
+						<div id="arbreDetails" style="white-space: pre-line; margin-bottom: 8px" hidden></div>
+						<canvas id="canvasArbre" style="width: 100%; display: block; cursor: pointer"></canvas>
+					</div>
+				</div>
+			</section>
+
+			<!-- ---------- COLONNES DROITES : statistiques du monde (survoler un type : bulle d'information), puis cellule sélectionnée ---------- -->
+			<div class="col-right">
+
+				<aside class="col col-stats">
+
+					<details class="panel" open>
+						<summary>Statistiques du monde</summary>
+						<div class="panel-body">
+							<div id="stats-contenu">Chargement…</div>
+						</div>
+					</details>
+
+				</aside>
+
+				<aside class="col col-cell">
+
+					<section class="panel panel-static" id="panneau-info">
+						<div class="panel-header"><h2>Cellule sélectionnée</h2></div>
+						<div class="panel-body">
+							<div id="info-details">
+								<p class="placeholder">Cliquez sur une cellule dans le monde pour l'inspecter.</p>
+							</div>
+						</div>
+					</section>
+
+				</aside>
+
+			</div>
+
+		</main>
+	</div>
+
+	<!-- ===================== ÉCRAN DE LANCEMENT ===================== -->
+	<div id="ecranLancement" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titreLancement" hidden>
+		<div class="modal modal-large">
+			<!-- Reprendre une sauvegarde sans passer par un nouveau monde : toujours visible, en haut -->
+			<div class="lancement-entete">
+				<h2 id="titreLancement">🌊 Nouveau monde</h2>
+				<button id="btnChargerLancement" class="btn btn-ghost btn-petit" title="Reprend une simulation sauvegardée là où elle s'était arrêtée (elle démarre en pause)">📂 Charger un snapshot</button>
+			</div>
+
+			<div class="lancement-grille">
+				<div class="lancement-colonne">
+				<div class="lancement-bloc">
+				<label>Scénario</label>
+				<div id="lancementScenarios" class="lancement-scenarios"></div>
+				<p id="lancementDescription" class="graine-note"></p>
+			</div>
+				<div class="lancement-bloc">
+				<label for="lancementGraine">Graine</label>
+				<input type="number" id="lancementGraine" min="0" max="4294967295" step="1" placeholder="aléatoire">
+				<p class="graine-note">Vide : une graine aléatoire est tirée et affichée dans le bandeau du haut. La même graine, avec les mêmes réglages, redonne exactement le même monde.</p>
+			</div>
+				</div>
+				<div class="lancement-colonne">
+				<div class="lancement-bloc">
+				<label for="lancementDepart">Cellule de départ</label>
+				<select id="lancementDepart"></select>
+				<div id="lancementChimioBloc" hidden>
+					<label for="lancementChimioNb">Cellules de départ par source</label>
+					<input type="number" id="lancementChimioNb" min="1" max="30" step="1" value="10">
+				</div>
+			</div>
+				<div class="lancement-bloc">
+				<label>Mutations : organes qui peuvent apparaître</label>
+				<div id="lancementOrganes" class="lancement-organes"></div>
+				<p class="graine-note">Décoché : l'organe ne peut plus apparaître par mutation. Les cellules de départ gardent les leurs.</p>
+			</div>
+				</div>
+				<div class="lancement-colonne">
+				<div class="lancement-bloc">
+				<label for="lancementSources">🌋 Sources hydrothermales : <span id="lancementValeurSources">3</span></label>
+				<input type="range" id="lancementSources" min="0" max="8" step="1" value="3">
+				<label for="lancementIntensite">Intensité des sources : <span id="lancementValeurIntensite">100%</span></label>
+				<input type="range" id="lancementIntensite" min="0" max="300" value="100">
+				<label for="lancementLumiere">☀️ Luminosité : <span id="lancementValeurLumiere">100%</span></label>
+				<input type="range" id="lancementLumiere" min="0" max="200" value="100">
+			</div>
+				<div class="lancement-bloc">
+					<label>Options</label>
+					<label class="checkbox-row"><input type="checkbox" id="lancementEnregistrement"><span>Enregistrement continu</span></label>
+					<p class="graine-note">Garde l'historique des statistiques pour l'export CSV. Le graphique fonctionne dans les deux cas.</p>
+				</div>
+				</div>
+			</div>
+
+			<div class="lancement-pied">
+				<p id="lancementErreur" class="lancement-erreur" role="alert" hidden></p>
+				<button id="btnAnnulerLancement" class="btn btn-ghost" hidden>Annuler</button>
+				<button id="btnLancer" class="btn btn-primary">🚀 Lancer</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- ===================== MODALE OPTIONS ===================== -->
+	<div id="modalOptions" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titreOptions" hidden>
+		<div class="modal">
+			<h2 id="titreOptions">Paramètres avancés</h2>
+
+			<label class="checkbox-row">
+				<input type="checkbox" id="checkPasDeSedimentMort">
+				<span>Pas de sédiments à la mort</span>
+			</label>
+
+			<div class="graine-bloc">
+				<label for="champGraine">Graine du monde</label>
+				<input type="number" id="champGraine" min="0" max="4294967295" step="1">
+				<button id="btnGraineRejouer" class="btn btn-primary btn-block">Nouveau monde avec cette graine</button>
+				<button id="btnGraineAleatoire" class="btn btn-ghost btn-block">Nouveau monde (graine aléatoire)</button>
+				<p class="graine-note">La même graine, avec le même code et les mêmes réglages de départ, redonne exactement le même monde. Chaque lancement de la page tire une graine différente, affichée dans le bandeau du haut.</p>
+			</div>
+
+			<button id="btnFermerOptions" class="btn btn-ghost btn-block">Fermer</button>
+		</div>
+	</div>
+
+	<!-- Scripts du projet : la liste et l'ordre de chargement (obligatoire : scripts classiques, pas de modules) sont dans manifest.js.
+	     Le groupe « simulation » est le noyau, sans aucune dépendance à la page (ni document, ni window, ni canvas) ;
+	     les groupes « rendu » et « interface » lisent la simulation et ne la modifient que via les curseurs.
+	     La taille du monde simulé vient de CONFIG.MONDE (config.js), jamais de canvas.width/height. -->
+	<script src="manifest.js"></script>
+	<script>MANIFEST.charger('simulation', 'lancement', 'sauvegarde', 'rendu', 'interface', 'principal');</script>
+
+
+</body>
+</html>

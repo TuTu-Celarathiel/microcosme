@@ -1,0 +1,930 @@
+/* =========================================================================
+   ABYSSE — design tokens
+   Direction : instrument d'observation d'un écosystème abyssal.
+   Fond quasi-noir teinté de bleu profond, accents bioluminescents (cyan)
+   et ambre (données/alertes). Les couleurs d'espèces (vert algue, bleu
+   filtreur, rouge prédateur...) déjà présentes dans les données pilotent
+   la légende — on ne les réinvente pas, on les rend lisibles.
+   ========================================================================= */
+
+:root {
+	/* Fond */
+	--abyss-950: #03060b;
+	--abyss-900: #080f18;
+	--abyss-800: #0f1b28;
+	--abyss-700: #17293a;
+
+	/* Structure */
+	--line: #1c3145;
+	--line-soft: #14202d;
+
+	/* Accents */
+	--cyan: #5fe3d3;
+	--cyan-dim: #2c6f68;
+	--amber: #f0b429;
+	--amber-dim: #7a5c1c;
+	--coral: #ff6b5e;
+
+	/* Texte */
+	--text-hi: #eaf4f2;
+	--text-mid: #8fa7ae;
+	--text-low: #75898f;   /* ≥ 4,5:1 sur les fonds sombres */
+
+	/* Typo */
+	--font-display: 'Space Grotesk', system-ui, sans-serif;
+	--font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+
+	--radius: 10px;
+	--radius-sm: 6px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+	margin: 0;
+	background: var(--abyss-950);
+	background-image:
+		radial-gradient(circle at 15% 0%, rgba(95, 227, 211, 0.05), transparent 45%),
+		radial-gradient(circle at 85% 100%, rgba(240, 180, 41, 0.04), transparent 45%);
+	color: var(--text-hi);
+	font-family: var(--font-display);
+	-webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { font-family: var(--font-display); margin: 0; }
+
+.app { max-width: 1900px; margin: 0 auto; padding-bottom: 40px; }
+
+a { color: var(--cyan); }
+
+/* =========================================================================
+   BANDEAU D'INSTRUMENTS (header sticky)
+   Signature de l'interface : les 3 lectures clés restent visibles en
+   permanence, où qu'on regarde dans les panneaux latéraux.
+   ========================================================================= */
+
+.topbar {
+	position: sticky;
+	top: 0;
+	z-index: 50;
+	display: flex;
+	align-items: center;
+	gap: 24px;
+	padding: 14px 24px;
+	background: rgba(4, 8, 14, 0.88);
+	backdrop-filter: blur(10px);
+	border-bottom: 1px solid var(--line);
+}
+
+.topbar-brand { display: flex; align-items: center; gap: 10px; }
+
+.brand-dot {
+	width: 9px; height: 9px;
+	border-radius: 50%;
+	background: var(--cyan);
+	box-shadow: 0 0 8px 1px var(--cyan);
+	animation: pulse 2.4s ease-in-out infinite;
+	flex-shrink: 0;
+}
+.brand-dot.brand-dot-pause {
+	background: var(--text-low);
+	box-shadow: none;
+	animation: none;
+}
+@keyframes pulse {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.35; }
+}
+
+.topbar-brand h1 {
+	font-size: 1.05rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+}
+.brand-sub {
+	font-weight: 400;
+	color: var(--text-mid);
+	font-size: 0.85em;
+	margin-left: 6px;
+}
+
+/* Boutons d'action (pause, snapshots, export) : dans le bandeau, toujours à portée */
+.topbar { flex-wrap: wrap; row-gap: 10px; }
+.topbar .btn { padding: 8px 12px; font-size: 0.8rem; white-space: nowrap; }
+.topbar-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding-right: 20px;
+	border-right: 1px solid var(--line);
+}
+.topbar-actions .record-status {
+	margin: 0;
+	max-width: 160px;
+	text-align: left;
+	font-size: 0.72rem;
+	line-height: 1.25;
+	color: var(--text-mid);
+}
+
+.topbar-readouts {
+	display: flex;
+	gap: 28px;
+	margin-right: auto;
+	margin-left: 12px;
+	flex-wrap: wrap;
+}
+
+.readout { display: flex; flex-direction: column; line-height: 1.2; }
+.readout-label {
+	font-size: 0.72rem;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--text-low);
+}
+.readout-value {
+	font-family: var(--font-mono);
+	font-size: 1rem;
+	font-weight: 600;
+	color: var(--cyan);
+}
+
+/* =========================================================================
+   GRILLE PRINCIPALE — réglages | simulation | statistiques | cellule sélectionnée
+   Les statistiques du monde sont juste à droite de l'écran de simulation,
+   et l'inspecteur de cellule juste à droite des statistiques.
+   Écran plus étroit : les deux dernières colonnes s'empilent (≤ 1560 px),
+   puis tout passe en une colonne (≤ 1180 px).
+   ========================================================================= */
+
+.layout {
+	display: grid;
+	grid-template-columns: 260px minmax(0, 1fr) auto;
+	gap: 20px;
+	padding: 20px 24px;
+	align-items: start;
+}
+
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.col-right {
+	display: grid;
+	grid-template-columns: 290px 290px;
+	gap: 20px;
+	align-items: start;
+}
+
+@media (max-width: 1560px) {
+	.col-right { grid-template-columns: 300px; }
+}
+
+@media (max-width: 1180px) {
+	.layout { grid-template-columns: 1fr; }
+	.col-right { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+	.col-left, .col-right { order: 2; }
+	.col-center { order: 1; }
+}
+
+/* =========================================================================
+   PANNEAUX (détails/résumé natifs — accessibles, sans JS)
+   ========================================================================= */
+
+.panel {
+	background: linear-gradient(180deg, var(--abyss-900), var(--abyss-800));
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	overflow: hidden;
+}
+
+.panel > summary {
+	list-style: none;
+	cursor: pointer;
+	padding: 13px 16px;
+	font-weight: 600;
+	font-size: 0.88rem;
+	letter-spacing: 0.02em;
+	color: var(--text-hi);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	border-bottom: 1px solid transparent;
+	user-select: none;
+}
+.panel > summary::-webkit-details-marker { display: none; }
+.panel > summary::after {
+	content: '▾';
+	color: var(--text-low);
+	transition: transform 0.15s ease;
+	font-size: 0.8em;
+}
+.panel[open] > summary { border-bottom-color: var(--line); }
+.panel[open] > summary::after { transform: rotate(180deg); }
+.panel > summary:hover { color: var(--cyan); }
+.panel > summary:focus-visible {
+	outline: 2px solid var(--cyan);
+	outline-offset: -2px;
+}
+
+.panel-header {
+	padding: 13px 16px;
+	border-bottom: 1px solid var(--line);
+}
+.panel-header h2 { font-size: 0.88rem; font-weight: 600; letter-spacing: 0.02em; }
+
+.panel-body { padding: 16px; }
+
+.panel-static { display: flex; flex-direction: column; }
+
+/* ---- Sections du panneau gauche : une carte par grande famille de réglages, repliable, avec sa couleur (--accent) ---- */
+.section {
+	border-left: 3px solid var(--accent, var(--line));
+	transition: border-color 0.15s ease;
+}
+.section > summary { justify-content: flex-start; gap: 10px; padding: 11px 14px; }
+.section > summary::after { margin-left: auto; }
+.section-icone {
+	display: inline-grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 8px;
+	font-size: 0.9rem;
+	background: rgba(255, 255, 255, 0.06);
+	background: color-mix(in srgb, var(--accent, #fff) 16%, transparent);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+.section-titre {
+	text-transform: uppercase;
+	letter-spacing: 0.09em;
+	font-size: 0.72rem;
+	font-weight: 600;
+	color: var(--text-mid);
+	transition: color 0.15s ease;
+}
+.section[open] > summary .section-titre { color: var(--text-hi); }
+.section > .panel-body { padding: 14px 14px 16px; }
+/* Plusieurs réglages dans une même section : un trait pointillé les sépare */
+.section .control + .control {
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px dashed var(--line);
+}
+
+/* Tortue : la machine n'arrive pas à suivre la vitesse demandée ; (x) = vitesse réellement obtenue */
+.ralenti {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 8px;
+	border-radius: 99px;
+	border: 1px solid var(--amber-dim);
+	background: rgba(240, 180, 41, 0.1);
+	color: var(--amber);
+	font-size: 0.76rem;
+	cursor: help;
+}
+.ralenti[hidden] { display: none; }
+.ralenti-tortue { display: inline-block; animation: tortue-balance 2.4s ease-in-out infinite; transform-origin: 50% 80%; }
+@keyframes tortue-balance { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .ralenti-tortue { animation: none; } }
+
+/* En-tête de l'écran de lancement : titre à gauche, « Charger un snapshot » à droite */
+.lancement-entete {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+.modal .lancement-entete { margin-bottom: 18px; }
+.modal .lancement-entete h2 { margin: 0; }
+.btn-petit { padding: 6px 12px; font-size: 0.78rem; white-space: nowrap; }
+
+/* =========================================================================
+   CONTRÔLES (sliders, toggles, checkboxes)
+   ========================================================================= */
+
+.control + .control { margin-top: 18px; }
+
+/* Pause / Play, à côté du curseur de vitesse */
+.control-row .btn-pause { padding: 5px 12px; font-size: 0.78rem; min-width: 84px; }
+
+.control-row {
+	flex-wrap: wrap;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 6px;
+}
+.control-row label[for="sliderLumiere"] { white-space: nowrap; }
+.control-row .mode-toggle { margin-left: auto; }
+.control-row label {
+	font-size: 0.8rem;
+	color: var(--text-mid);
+	font-weight: 500;
+}
+
+input[type="range"] {
+	width: 100%;
+	appearance: none;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--abyss-700);
+	outline: none;
+	cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+	appearance: none;
+	width: 15px; height: 15px;
+	border-radius: 50%;
+	background: var(--cyan);
+	border: 2px solid var(--abyss-950);
+	box-shadow: 0 0 6px rgba(95, 227, 211, 0.6);
+	cursor: pointer;
+	margin-top: -1px;
+}
+input[type="range"]::-moz-range-thumb {
+	width: 15px; height: 15px;
+	border-radius: 50%;
+	background: var(--cyan);
+	border: 2px solid var(--abyss-950);
+	cursor: pointer;
+}
+/* Slider Luminosité en mode Cycle auto : piloté par le code, pas par l'utilisateur */
+input[type="range"].lumiere-auto {
+	pointer-events: none;
+	opacity: 0.55;
+}
+
+/* Curseur de luminosité : la partie remplie prend la couleur de la lumière globale
+   (indigo la nuit, cyan, jaune au plein jour, blanc chaud au-delà).
+   --lum-color et --fill sont écrits par main.js (actualiserCurseurLumiere). */
+input[type="range"].slider-lumiere {
+	--lum-color: #f5d75a;
+	--fill: 50%;
+	height: 18px;
+	background: transparent;
+}
+input[type="range"].slider-lumiere::-webkit-slider-runnable-track {
+	height: 8px;
+	border-radius: 4px;
+	background: linear-gradient(90deg, var(--lum-color) 0 var(--fill), var(--abyss-700) var(--fill) 100%);
+	box-shadow: 0 0 12px -2px var(--lum-color);
+	transition: box-shadow 0.2s ease;
+}
+input[type="range"].slider-lumiere::-moz-range-track {
+	height: 8px;
+	border-radius: 4px;
+	background: linear-gradient(90deg, var(--lum-color) 0 var(--fill), var(--abyss-700) var(--fill) 100%);
+	box-shadow: 0 0 12px -2px var(--lum-color);
+}
+input[type="range"].slider-lumiere::-webkit-slider-thumb {
+	width: 18px; height: 18px;
+	margin-top: -5px;
+	background: var(--lum-color);
+	border: 2px solid var(--abyss-950);
+	box-shadow: 0 0 10px 1px var(--lum-color);
+}
+input[type="range"].slider-lumiere::-moz-range-thumb {
+	width: 14px; height: 14px;
+	background: var(--lum-color);
+	border: 2px solid var(--abyss-950);
+	box-shadow: 0 0 10px 1px var(--lum-color);
+}
+input[type="range"].slider-lumiere.lumiere-auto { opacity: 0.9; }
+
+/* Curseur de vitesse : la moitié droite (au-delà de 50x) coupe l'affichage */
+input[type="range"].slider-vitesse {
+	height: 6px;
+	background: linear-gradient(90deg, var(--abyss-700) 0 50%, rgba(176, 92, 255, 0.55) 50% 100%);
+}
+.vitesse-zones {
+	display: flex;
+	margin-top: 4px;
+	font-size: 0.7rem;
+	color: var(--text-low);
+	text-align: center;
+	user-select: none;
+}
+.vitesse-zones span { flex: 1; }
+.vitesse-zones span + span { color: #c9a0ff; }
+
+.lumiere-echelle {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 2px;
+	font-family: var(--font-mono);
+	font-size: 0.72rem;
+	color: var(--text-low);
+	user-select: none;
+}
+#valeurLumiere { font-weight: 600; transition: color 0.2s ease; }
+
+.control-value {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 8px;
+	margin-top: 4px;
+	font-family: var(--font-mono);
+	font-size: 0.8rem;
+	color: var(--cyan);
+}
+
+.pill {
+	font-family: var(--font-display);
+	font-size: 0.72rem;
+	padding: 2px 8px;
+	border-radius: 99px;
+	background: var(--abyss-700);
+	color: var(--text-mid);
+	border: 1px solid var(--line);
+}
+
+.checkbox-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 10px;
+	font-size: 0.8rem;
+	color: var(--text-mid);
+	cursor: pointer;
+}
+.checkbox-row input[type="checkbox"] {
+	width: 15px; height: 15px;
+	accent-color: var(--cyan);
+	cursor: pointer;
+}
+
+/* Toggle Manuel / Auto (Luminosité, Sédiments) */
+.mode-toggle { display: flex; gap: 3px; }
+.btn-mode {
+	background: var(--abyss-700);
+	color: var(--text-low);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	padding: 3px 8px;
+	font-family: var(--font-display);
+	font-size: 0.74rem;
+	font-weight: 500;
+	cursor: pointer;
+	transition: all 0.15s ease;
+	white-space: nowrap;
+}
+.btn-mode:hover { border-color: var(--cyan-dim); color: var(--text-mid); }
+.btn-mode.actif {
+	background: var(--cyan);
+	color: var(--abyss-950);
+	border-color: var(--cyan);
+	font-weight: 700;
+}
+
+/* =========================================================================
+   BOUTONS
+   Langage de couleur : cyan = action principale de simulation ;
+   ambre = entrée/sortie de données (export, snapshot) ; ghost = neutre.
+   ========================================================================= */
+
+.btn {
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: 0.85rem;
+	padding: 11px 16px;
+	border-radius: var(--radius-sm);
+	border: 1px solid transparent;
+	cursor: pointer;
+	transition: transform 0.1s ease, filter 0.15s ease, background 0.15s ease;
+	text-align: center;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.btn-block { width: 100%; }
+
+.btn-primary {
+	background: var(--cyan);
+	color: var(--abyss-950);
+}
+.btn-primary.btn-primary-pause {
+	background: var(--abyss-700);
+	color: var(--text-hi);
+	border-color: var(--line);
+}
+
+.btn-accent {
+	background: transparent;
+	color: var(--amber);
+	border-color: var(--amber-dim);
+}
+.btn-accent:hover { background: rgba(240, 180, 41, 0.08); }
+
+.btn-ghost {
+	background: transparent;
+	color: var(--text-mid);
+	border-color: var(--line);
+}
+.btn-ghost:hover { color: var(--text-hi); border-color: var(--cyan-dim); }
+
+input[type="file"] { display: none; }
+
+.record-status {
+	font-family: var(--font-mono);
+	font-size: 0.72rem;
+	color: var(--text-low);
+	text-align: center;
+	margin-top: 2px;
+}
+
+/* =========================================================================
+   VIEWPORT (canvas)
+   ========================================================================= */
+
+.viewport {
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	position: relative;
+	background: var(--abyss-900);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: 10px;
+	display: flex;
+	justify-content: center;
+}
+
+canvas#ecosysteme {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: var(--radius-sm);
+	background: #000;
+	cursor: crosshair;
+}
+
+.barre-monde {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+}
+.calques { flex-wrap: wrap; }
+.btn-lignees { margin-left: auto; background: var(--abyss-800); color: var(--cyan); border-color: var(--cyan-dim); padding: 5px 12px; }
+.btn-lignees.btn-lignees-actif {
+	background: var(--cyan);
+	color: var(--abyss-950);
+	border-color: var(--cyan);
+}
+
+/* Le monde et, au-dessus de 50x, l'écran qui le remplace */
+.scene {
+	position: relative;
+	/* jamais plus haut que l'écran (au moins 480 px de large) ; rapport 4:3 */
+	width: min(100%, max(480px, calc((100vh - 195px) * 4 / 3)));
+}
+.sans-affichage {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 10px;
+	padding: 12px;
+	text-align: center;
+	background: var(--abyss-950);
+	border-radius: var(--radius-sm);
+}
+.sans-affichage[hidden] { display: none; }
+.sans-affichage #resumeSansAffichage { font-family: var(--font-mono); color: var(--cyan); }
+.sans-affichage-note { font-size: 0.78rem; color: var(--text-low); }
+
+/* =========================================================================
+   GRAPHIQUE (uPlot)
+   ========================================================================= */
+
+.graph-panel .panel-body { padding: 10px 16px 16px; }
+
+#graph-container {
+	width: 100%;
+	overflow: hidden;
+}
+
+#ma-legende-custom {
+	padding: 4px 0 12px;
+	display: flex;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 16px;
+}
+
+.u-legend.u-inline {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 16px;
+	background: transparent !important;
+	border: none !important;
+}
+.u-label {
+	font-family: var(--font-display);
+	font-weight: 600;
+	color: var(--text-hi);
+	font-size: 0.8rem;
+	cursor: pointer;
+}
+.u-value {
+	color: var(--cyan);
+	margin-left: 5px;
+	font-family: var(--font-mono);
+	font-size: 0.78rem;
+}
+.u-legend input { display: none; }
+
+/* =========================================================================
+   INSPECTEUR DE CELLULE + STATISTIQUES DU MONDE
+   Le contenu de #info-details et #stats-contenu est généré en JS avec ses
+   propres couleurs sémantiques (barres de stress, arbre d'espèces) —
+   on habille seulement le cadre : typographie, espacement, séparateurs.
+   ========================================================================= */
+
+#info-details, #stats-contenu {
+	font-size: 0.85rem;
+	line-height: 1.65;
+	color: var(--text-mid);
+}
+#info-details b, #stats-contenu b { color: var(--text-hi); font-weight: 600; }
+#info-details hr, #stats-contenu hr {
+	border: none;
+	border-top: 1px solid var(--line-soft);
+	margin: 10px 0;
+}
+#stats-contenu summary { outline: none; }
+#stats-contenu summary:focus-visible { outline: 2px solid var(--cyan); }
+
+/* Barres avec pourcentage et lignes « libellé … valeur » (inspecteur) */
+.barre { display: flex; align-items: center; gap: 8px; margin: 3px 0 6px; }
+.barre-piste { flex: 1; height: 6px; border-radius: 3px; background: var(--abyss-700); overflow: hidden; }
+.barre-piste > div { height: 100%; border-radius: 3px; }
+.barre-val { min-width: 34px; text-align: right; font-family: var(--font-mono); font-size: 0.76rem; color: var(--text-mid); }
+.mini-barre.epaisse { height: 6px; border-radius: 3px; margin: 2px 0 7px; }
+.mini-barre.epaisse > div { border-radius: 3px; }
+.cell-type { font-size: 1rem; font-weight: 600; color: var(--text-hi); margin: 0 0 4px; line-height: 1.35; }
+.pastille-marqueur { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; margin-right: 6px; }
+
+/* Statistiques du monde : un bloc par type de cellule (couleur --couleur), barre = part de la population */
+.type-bloc { padding: 8px 0 6px; border-bottom: 1px solid var(--line-soft); }
+.type-bloc:first-child { padding-top: 0; }
+.type-bloc > summary {
+	list-style: none;
+	cursor: pointer;
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: baseline;
+	row-gap: 5px;
+	user-select: none;
+}
+.type-bloc > summary::-webkit-details-marker { display: none; }
+.type-nom { font-weight: 600; color: var(--couleur); }
+.type-nom::before {
+	content: '▸';
+	display: inline-block;
+	width: 1em;
+	color: var(--text-low);
+	transition: transform 0.12s ease;
+}
+.type-bloc[open] > summary .type-nom::before { transform: rotate(90deg); }
+.type-nb { font-family: var(--font-mono); color: var(--text-hi); font-weight: 600; }
+.type-nb i { font-style: normal; font-weight: 400; font-size: 0.75rem; color: var(--text-low); margin-left: 6px; }
+.type-barre { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--abyss-700); overflow: hidden; }
+.type-barre > span { display: block; height: 100%; background: var(--couleur); border-radius: 2px; }
+.type-bloc.vide { opacity: 0.55; }
+.type-bloc.vide > summary { cursor: help; }
+.type-bloc.vide .type-nom::before { visibility: hidden; }
+.type-corps { margin-top: 6px; padding-left: 1em; }
+
+.puces { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 2px 0 4px; }
+.puce {
+	font-size: 0.76rem;
+	line-height: 1.5;
+	padding: 0 9px;
+	border-radius: 99px;
+	background: var(--abyss-700);
+	border: 1px solid var(--line);
+	color: var(--text-mid);
+}
+.puce b { color: var(--text-hi); font-family: var(--font-mono); font-weight: 500; }
+
+.sous-bloc { margin: 4px 0 6px; }
+.sous-bloc > summary {
+	list-style: none;
+	cursor: pointer;
+	display: flex;
+	justify-content: space-between;
+	font-size: 0.8rem;
+	color: var(--text-mid);
+	user-select: none;
+}
+.sous-bloc > summary::-webkit-details-marker { display: none; }
+.sous-bloc > summary > span::before { content: '▸'; display: inline-block; width: 1em; color: var(--text-low); transition: transform 0.12s ease; }
+.sous-bloc[open] > summary > span::before { transform: rotate(90deg); }
+.sous-bloc > summary b, .sous-ligne b { color: var(--text-hi); font-family: var(--font-mono); font-weight: 500; }
+.sous-bloc > :not(summary) { padding-left: 1em; }
+.sous-ligne { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-mid); line-height: 1.6; }
+
+/* Inspecteur : lumière perçue et environnement chimique */
+.env-titre {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 2px;
+	color: var(--text-hi);
+	font-weight: 600;
+}
+.env-ligne {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 8px;
+	font-size: 0.8rem;
+	line-height: 1.5;
+}
+.env-ligne > span:last-child {
+	font-family: var(--font-mono);
+	font-size: 0.78rem;
+	color: var(--text-hi);
+	text-align: right;
+}
+.mini-barre {
+	height: 4px;
+	margin: 1px 0 6px;
+	border-radius: 2px;
+	background: var(--abyss-700);
+	overflow: hidden;
+}
+.mini-barre > div { height: 100%; border-radius: 2px; }
+.env-detail { margin: 2px 0 4px; }
+.env-detail > summary {
+	list-style: none;
+	cursor: pointer;
+	font-size: 0.78rem;
+	color: var(--text-mid);
+	user-select: none;
+}
+.env-detail > summary::-webkit-details-marker { display: none; }
+.env-detail > summary::before { content: '▸'; display: inline-block; width: 1em; transition: transform 0.12s ease; }
+.env-detail[open] > summary::before { transform: rotate(90deg); }
+.env-detail > summary:hover { color: var(--cyan); }
+.env-detail[open] > summary { margin-bottom: 4px; }
+
+/* Bulle d'information sur les types de cellules (statistiques du monde) */
+#stats-contenu [data-info] { cursor: help; }
+.bulle-info {
+	position: fixed;
+	z-index: 300;
+	max-width: 280px;
+	padding: 10px 12px;
+	background: rgba(8, 15, 24, 0.97);
+	border: 1px solid var(--cyan-dim);
+	border-radius: var(--radius-sm);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+	pointer-events: none;
+	font-size: 0.78rem;
+	line-height: 1.45;
+	color: var(--text-mid);
+}
+.bulle-info[hidden] { display: none; }
+.bulle-info p { margin: 0; }
+.bulle-titre {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 4px;
+	font-weight: 600;
+	font-size: 0.85rem;
+	color: var(--text-hi);
+}
+.bulle-pastille {
+	width: 10px; height: 10px;
+	border-radius: 50%;
+	flex-shrink: 0;
+	box-shadow: 0 0 6px currentColor;
+}
+
+.env-note {
+	font-size: 0.76rem;
+	line-height: 1.4;
+	color: var(--text-low);
+	font-style: italic;
+	margin: 2px 0 4px;
+}
+
+.placeholder {
+	color: var(--text-low);
+	font-style: italic;
+	text-align: center;
+	margin: 12px 0;
+	font-size: 0.85rem;
+}
+
+/* =========================================================================
+   MODALE OPTIONS
+   ========================================================================= */
+
+.modal-overlay {
+	position: fixed;
+	inset: 0;
+	background: rgba(3, 6, 11, 0.75);
+	backdrop-filter: blur(3px);
+	z-index: 200;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+	background: linear-gradient(180deg, var(--abyss-900), var(--abyss-800));
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: 26px;
+	width: 360px;
+	max-width: calc(100vw - 40px);
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.modal h2 { font-size: 1rem; margin-bottom: 18px; }
+.modal .checkbox-row { margin: 0 0 22px; font-size: 0.85rem; }
+.modal .btn { margin-top: 4px; }
+
+/* Graine du monde (modale Options) */
+.modal .graine-bloc { display: flex; flex-direction: column; gap: 8px; margin: 0 0 22px; padding-top: 4px; border-top: 1px solid var(--line-soft); }
+.modal .graine-bloc label { font-size: 0.8rem; color: var(--text-mid); margin-top: 14px; }
+.modal .graine-bloc input[type="number"] {
+	background: var(--abyss-950);
+	color: var(--text-hi);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	padding: 8px 10px;
+	font-family: var(--font-mono);
+	font-size: 0.85rem;
+}
+.modal .graine-bloc input[type="number"]:focus { outline: none; border-color: var(--cyan-dim); }
+.modal .graine-note { font-size: 0.76rem; color: var(--text-low); line-height: 1.4; margin: 2px 0 0; }
+
+/* Écran de lancement */
+.modal.modal-large { width: 560px; max-height: calc(100vh - 40px); overflow-y: auto; }
+.lancement-bloc { display: flex; flex-direction: column; gap: 8px; margin: 0 0 20px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.lancement-bloc:first-of-type { border-top: none; padding-top: 0; }
+.lancement-bloc > label { font-size: 0.8rem; color: var(--text-mid); }
+.lancement-bloc input[type="number"], .lancement-bloc select {
+	background: var(--abyss-950);
+	color: var(--text-hi);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	padding: 8px 10px;
+	font-family: var(--font-mono);
+	font-size: 0.85rem;
+}
+.lancement-bloc input[type="number"]:focus, .lancement-bloc select:focus { outline: none; border-color: var(--cyan-dim); }
+.lancement-scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lancement-scenarios .btn { margin-top: 0; text-align: left; }
+.lancement-scenarios .btn.actif { border-color: var(--cyan-dim); color: var(--text-hi); box-shadow: inset 0 0 0 1px var(--cyan-dim); }
+.lancement-organes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.lancement-organes .checkbox-row { margin: 0; }
+.lancement-erreur { color: #ff6b6b; font-size: 0.8rem; margin: 0 0 12px; }
+
+/* Onglets sous le monde : même hauteur pour les deux vues, la page ne saute pas en changeant d'onglet */
+.onglets { display: flex; gap: 8px; }
+.onglets [aria-selected="true"] { border-color: var(--cyan); color: var(--cyan); }
+.vue-onglet { height: 440px; overflow: auto; }
+.vue-onglet[hidden] { display: none; }
+
+/* Fenêtre ouverte : la page derrière est figée (ni molette ni défilement), sans décalage de la mise en page */
+html { scrollbar-gutter: stable; }
+html:has(.modal-overlay:not([hidden])) { overflow: hidden; }
+.modal-overlay { overscroll-behavior: contain; }
+
+/* Écran d'accueil en 16:9 : en-tête, trois colonnes, boutons en bas */
+.modal.modal-large {
+    display: flex; flex-direction: column;
+    width: min(1280px, 96vw, (100vh - 32px) * 16 / 9);
+    aspect-ratio: 16 / 9; max-height: calc(100vh - 32px);
+}
+.lancement-grille { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.lancement-colonne .lancement-bloc { margin-bottom: 14px; }
+.lancement-colonne .lancement-bloc:first-child { border-top: none; padding-top: 0; }
+.lancement-colonne .lancement-scenarios { grid-template-columns: 1fr; }
+.lancement-colonne .checkbox-row { margin: 0; }
+.lancement-pied { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.modal .lancement-pied .btn { margin: 0; min-width: 180px; }
+.lancement-pied .lancement-erreur { margin: 0 auto 0 0; }
+
+/* Fenêtre étroite (téléphone) : colonnes empilées et défilement dans la fenêtre */
+@media (max-width: 860px) {
+    .modal.modal-large { width: 96vw; aspect-ratio: auto; }
+    .lancement-grille { grid-template-columns: 1fr; }
+}

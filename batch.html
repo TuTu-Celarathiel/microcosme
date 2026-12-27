@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banc d'essai — Simulation évolutive</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2330; --muted: #6a7385; --line: #e0e4ea;
+    --accent: #2563eb; --accent-ink: #ffffff; --ok: #15803d; --ok-bg: #dcfce7; --ko: #b91c1c; --ko-bg: #fee2e2;
+    --warn: #92400e; --warn-bg: #fef3c7; --row: #f0f3f8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #11151c; --panel: #1a202b; --ink: #e6e9ef; --muted: #8e98ab; --line: #2b3342;
+      --accent: #5b8def; --accent-ink: #0b1220; --ok: #4ade80; --ok-bg: #12301f; --ko: #f87171; --ko-bg: #3a1717;
+      --warn: #fbbf24; --warn-bg: #3a2c0c; --row: #212938;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; }
+  label span.t { color: var(--muted); }
+  input[type=number] { width: 90px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; }
+  input[type=checkbox] { width: 16px; height: 16px; }
+  textarea { width: 100%; min-height: 96px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: 13px/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
+  .check { justify-content: flex-start; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 4px 0 14px; }
+  .bar { height: 8px; background: var(--row); border-radius: 4px; overflow: hidden; flex: 1; min-width: 160px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+  .status { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+  .alert { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; background: var(--ko-bg); color: var(--ko); }
+  .warn { background: var(--warn-bg); color: var(--warn); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 9px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 12px; background: var(--row); position: sticky; top: 0; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+  .chip { padding: 2px 9px; border-radius: 99px; font-size: 12.5px; }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .chip.ko { background: var(--ko-bg); color: var(--ko); }
+  .delta { display: block; font-size: 11px; color: var(--muted); }
+  .delta.pos { color: var(--ok); } .delta.neg { color: var(--ko); }
+  .block { margin-bottom: 16px; }
+  .block h3 { margin: 0 0 4px; font-size: 15px; }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--row); color: var(--muted); margin-left: 6px; }
+  .empty { color: var(--muted); padding: 18px 0; text-align: center; }
+  code { background: var(--row); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <h1>Banc d'essai de la simulation</h1>
+  <p class="sub">Lance la simulation sans affichage, sur plusieurs graines, et compare des réglages. Ce fichier doit être placé dans le même dossier que <code>index.html</code>. Il n'utilise que le noyau de simulation (ni rendu, ni interface) et ne modifie rien dans ton jeu.</p>
+
+  <div id="erreurChargement" class="alert" hidden></div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Simulation</h2>
+      <label><span class="t">Nombre de graines</span><input id="nbGraines" type="number" min="1" max="50" value="6"></label>
+      <label><span class="t">Frames par simulation</span><input id="nbFrames" type="number" min="500" step="500" value="10000"></label>
+      <label class="check"><input id="modeManuel" type="checkbox" checked><span>Mode manuel (lumière et pluie de sédiments fixes)</span></label>
+      <label class="check"><input id="modeAuto" type="checkbox" checked><span>Mode auto (jour/nuit et tempêtes)</span></label>
+      <p class="note">La mesure porte sur les 60 % de frames les plus récents, pour ignorer le démarrage. Les mêmes graines sont utilisées pour la référence et la variante.</p>
+    </div>
+
+    <div class="card">
+      <h2>Environnement</h2>
+      <label><span class="t">Lumière (% du pic)</span><input id="envLumiere" type="number" min="0" max="200" value="100"></label>
+      <label><span class="t">Pluie de sédiments (%)</span><input id="envSediment" type="number" min="0" max="200" value="0"></label>
+      <label><span class="t">Gravité (%)</span><input id="envGravite" type="number" min="0" max="200" value="50"></label>
+      <label><span class="t">Courant marin (%)</span><input id="envCourant" type="number" min="0" max="100" value="0"></label>
+      <label class="check"><input id="envCascade" type="checkbox"><span>Cascade de sédiments</span></label>
+      <p class="note">Mêmes unités que les curseurs de la page principale.</p>
+    </div>
+
+    <div class="card">
+      <h2>Critères d'équilibre</h2>
+      <label><span class="t">Vacuoles max (%)</span><input id="cVac" type="number" value="60"></label>
+      <label><span class="t">Algues min (%)</span><input id="cA" type="number" value="5"></label>
+      <label><span class="t">Filtreurs min (%)</span><input id="cF" type="number" value="5"></label>
+      <label><span class="t">Instabilité max</span><input id="cInst" type="number" step="0.1" value="2"></label>
+      <p class="note">Instabilité = (population max − min) ÷ moyenne. Une extinction fait toujours échouer le critère « survie ».</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h2>Variante à comparer avec ton <code>config.js</code> actuel (facultatif)</h2>
+    <textarea id="variante" spellcheck="false" placeholder="Un réglage par ligne, par exemple :&#10;PHAGOCYTOSE.EFFICACITE_MAX=0.4&#10;METABOLISME_VACUOLES=0.06&#10;MUTATIONS_UNLOCK.phagocytose=0.002&#10;# les lignes qui commencent par # sont ignorées"></textarea>
+    <p class="note">Les noms viennent de <code>config.js</code>. Pour une clé imbriquée, utilise un point (<code>MUTATIONS_UNLOCK.phagocytose</code>). Un nom inconnu est refusé, ce qui évite qu'une faute de frappe soit ignorée sans bruit. Si la zone est vide, seule la référence est lancée.</p>
+  </div>
+
+  <div class="actions">
+    <button id="btnLancer" class="primary">Lancer le banc d'essai</button>
+    <button id="btnStop" disabled>Arrêter</button>
+    <button id="btnCsv" disabled>Exporter en CSV</button>
+    <div class="bar"><i id="barre"></i></div>
+    <span class="status" id="statut">Prêt.</span>
+  </div>
+  <div id="avertissement" class="alert warn" hidden></div>
+
+  <div id="resume"><div class="empty">Les résultats apparaîtront ici.</div></div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Détail par graine</h2>
+    <div class="scroll" id="detail"><div class="empty">Aucun résultat pour l'instant.</div></div>
+  </div>
+</div>
+
+<!-- Uniquement le noyau de simulation : aucun fichier d'affichage ni d'interface -->
+<!-- Liste et ordre des fichiers : voir manifest.js -->
+<script src="manifest.js"></script>
+<script>MANIFEST.charger('simulation');</script>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  // Pluie et gravité par défaut : celles du noyau (CONFIG), comme index.html — une même graine donne le même monde dans les deux pages
+  $('envSediment').value = Math.round(CONFIG.FACTEUR_PLUIE_DEFAUT * 100);
+  $('envGravite').value = Math.round(CONFIG.FACTEUR_GRAVITE_DEFAUT * 100);
+
+  // ---------- Vérification du chargement ----------
+  const requis = ['CONFIG', 'Cellule', 'Environnement', 'SpatialGridIncremental', 'creerPRNG'];
+  const manquants = requis.filter((n) => { try { return typeof eval(n) === 'undefined'; } catch (e) { return true; } });
+  if (manquants.length) {
+    const e = $('erreurChargement');
+    e.hidden = false;
+    e.textContent = "Impossible de charger le jeu (" + manquants.join(', ') + " introuvable). " +
+      "Place batch.html à la racine du projet, à côté de index.html et de manifest.js (avec leurs dossiers).";
+    $('btnLancer').disabled = true;
+    return;
+  }
+
+  // ---------- Utilitaires ----------
+  // Rend la main au navigateur sans être ralenti quand l'onglet est en arrière-plan.
+  const canal = new MessageChannel();
+  let resolveur = null;
+  canal.port1.onmessage = () => { const r = resolveur; resolveur = null; if (r) r(); };
+  const rendreLaMain = () => new Promise((res) => { resolveur = res; canal.port2.postMessage(0); });
+
+  function snapshotConfig() {
+    const snap = {};
+    for (const k of Object.keys(CONFIG)) {
+      const d = Object.getOwnPropertyDescriptor(CONFIG, k);
+      if (d && 'value' in d) snap[k] = structuredClone(d.value);
+    }
+    return snap;
+  }
+  function restaurerConfig(snap) {
+    for (const k in snap) CONFIG[k] = structuredClone(snap[k]);
+  }
+
+  function parserSurcharges(texte) {
+    const liste = [];
+    texte.split('\n').forEach((brut, i) => {
+      const ligne = brut.replace(/#.*/, '').trim();
+      if (!ligne) return;
+      const m = ligne.match(/^([A-Za-z_][\w.]*)\s*[=:]\s*(.+?)\s*,?$/);
+      if (!m) throw new Error('Ligne ' + (i + 1) + ' illisible : « ' + brut.trim() + ' » (format attendu : CLE=valeur)');
+      let valeur;
+      try { valeur = JSON.parse(m[2].replace(',', '.')); } catch (e) { valeur = m[2]; }
+      liste.push({ chemin: m[1], valeur });
+    });
+    return liste;
+  }
+  function validerSurcharges(liste) {
+    for (const s of liste) {
+      const parts = s.chemin.split('.');
+      let cur = CONFIG;
+      for (let i = 0; i < parts.length; i++) {
+        if (cur === null || typeof cur !== 'object' || !Object.prototype.hasOwnProperty.call(cur, parts[i])) {
+          throw new Error('Clé inconnue dans CONFIG : « ' + s.chemin + ' »');
+        }
+        if (i < parts.length - 1) cur = cur[parts[i]];
+        else if (typeof cur[parts[i]] !== typeof s.valeur) {
+          throw new Error('« ' + s.chemin + ' » attend un ' + typeof cur[parts[i]] + ', pas « ' + s.valeur + ' »');
+        }
+      }
+    }
+  }
+  function appliquerSurcharges(liste) {
+    for (const s of liste) {
+      const parts = s.chemin.split('.');
+      let cur = CONFIG;
+      for (let i = 0; i < parts.length - 1; i++) cur = cur[parts[i]];
+      cur[parts[parts.length - 1]] = s.valeur;
+    }
+  }
+
+  // ---------- Une simulation ----------
+  async function simuler(opts, surProgres, annule) {
+    const { frames, graine, mode } = opts;
+    // Graine propre à (numéro de graine, mode) : référence et variantes partagent exactement les mêmes graines.
+    const env = new Environnement(graine * 7919 + (mode === 'auto' ? 17 : 0));
+    env.lumierePic = (opts.lumiere / 100) * CONFIG.ENVIRONNEMENT_FACTEUR_LUMIERE;
+    env.chanceSediment = (opts.sediment / 100) * CONFIG.CHANCE_SEDIMENT;
+    env.facteurGravite = opts.gravite / 100;
+    env.courant = opts.courant / 100;
+    env.cascadeActive = opts.cascade;
+    if (mode === 'auto') { env.modeLumiere = 'auto'; env.modeSediment = 'auto'; }
+
+    const debutMesure = Math.floor(frames * 0.4);
+    const echantillons = [];
+    let extinction = -1;
+    let dernierYield = performance.now();
+
+    for (let i = 1; i <= frames; i++) {
+      env.updateLogique();
+      const N = env.cellules.length;
+      if (N === 0) { extinction = i; break; }
+
+      if (i >= debutMesure && i % 250 === 0) {
+        const n = { A: 0, F: 0, M: 0, P: 0, C: 0, X: 0 };
+        let mv = 0, vac = 0, arm = 0, od = 0, chi = 0, taille = 0;
+        for (const c of env.cellules) {
+          n[Statistiques.typeDe(c)]++;
+          if (c.adn.peutBouger) mv++;
+          if (c.adn.peutVacuoles) vac++;
+          if (c.adn.aArmure) arm++;
+          if (c.adn.peutSentir) od++;
+          if (c.adn.peutChimiosynthetiser) chi++;
+          taille += c.adn.taille;
+        }
+        let h = 0;
+        for (const t of ['A', 'F', 'M', 'P', 'C']) { const p = n[t] / N; if (p > 0) h -= p * Math.log(p); }
+        echantillons.push({ N, A: n.A / N, F: n.F / N, M: n.M / N, P: n.P / N, mv: mv / N, vac: vac / N,
+          arm: arm / N, od: od / N, chi: chi / N, taille: taille / N, div: h / Math.log(5) });
+      }
+
+      if ((i & 15) === 0) {
+        const t = performance.now();
+        if (t - dernierYield > 30) {
+          surProgres(i);
+          await rendreLaMain();
+          dernierYield = performance.now();
+          if (annule()) return null;
+        }
+      }
+    }
+    surProgres(frames);
+
+    const moy = (k) => echantillons.length ? echantillons.reduce((a, e) => a + e[k], 0) / echantillons.length : 0;
+    const Ns = echantillons.map((e) => e.N);
+    const Nmoy = moy('N');
+    const Nmin = Ns.length ? Math.min(...Ns) : 0;
+    const Nmax = Ns.length ? Math.max(...Ns) : 0;
+    return {
+      extinction, N: Nmoy, Nmin, Nmax,
+      A: moy('A'), F: moy('F'), M: moy('M'), P: moy('P'),
+      mv: moy('mv'), vac: moy('vac'), arm: moy('arm'), od: moy('od'), chi: moy('chi'),
+      taille: moy('taille'), div: moy('div'),
+      inst: Nmoy > 0 ? (Nmax - Nmin) / Nmoy : 0
+    };
+  }
+
+  // ---------- Agrégation et affichage ----------
+  const METRIQUES = [
+    ['N', 'Pop. moy.', 0, false], ['Nmin', 'Min', 0, false], ['Nmax', 'Max', 0, false],
+    ['A', 'Algues', 1, true], ['F', 'Filtreurs', 1, true], ['M', 'Mixo.', 1, true], ['P', 'Prédat.', 1, true],
+    ['mv', 'Mobiles', 1, true], ['vac', 'Vacuoles', 1, true], ['arm', 'Armure', 1, true], ['od', 'Odorat', 1, true], ['chi', 'Chimio', 1, true],
+    ['taille', 'Taille', 1, false], ['div', 'Diversité', 2, false], ['inst', 'Instab.', 2, false]
+  ];
+  const fmt = (v, dec, pct) => (pct ? (v * 100) : v).toFixed(dec);
+
+  let resultats = [];   // un objet par simulation terminée
+  let ordreVariantes = [];
+
+  function agreger(variante, mode) {
+    const lignes = resultats.filter((r) => r.variante === variante && r.mode === mode);
+    if (!lignes.length) return null;
+    const a = { n: lignes.length, extinctions: lignes.filter((r) => r.extinction > 0).length };
+    for (const [k] of METRIQUES) a[k] = lignes.reduce((s, r) => s + r[k], 0) / lignes.length;
+    return a;
+  }
+
+  function criteres(a, c) {
+    return [
+      ['Survie', a.extinctions === 0, a.extinctions + ' extinction(s)'],
+      ['Vacuoles ≤ ' + c.vac + ' %', a.vac * 100 <= c.vac, fmt(a.vac, 0, true) + ' %'],
+      ['Algues ≥ ' + c.A + ' %', a.A * 100 >= c.A, fmt(a.A, 0, true) + ' %'],
+      ['Filtreurs ≥ ' + c.F + ' %', a.F * 100 >= c.F, fmt(a.F, 0, true) + ' %'],
+      ['Instabilité ≤ ' + c.inst, a.inst <= c.inst, fmt(a.inst, 2, false)]
+    ];
+  }
+
+  function lireCriteres() {
+    return { vac: +$('cVac').value,
+      A: +$('cA').value, F: +$('cF').value, inst: +$('cInst').value };
+  }
+
+  function deltaHtml(v, ref, dec, pct, bonSens) {
+    const d = pct ? (v - ref) * 100 : v - ref;
+    if (Math.abs(d) < Math.pow(10, -dec) / 2) return '<span class="delta">=</span>';
+    const signe = d > 0 ? '+' : '−';
+    const cls = bonSens === 0 ? '' : ((d > 0) === (bonSens > 0) ? 'pos' : 'neg');
+    return '<span class="delta ' + cls + '">' + signe + Math.abs(d).toFixed(dec) + (pct ? ' pts' : '') + '</span>';
+  }
+
+  function dessinerResume() {
+    const c = lireCriteres();
+    const modes = ['manuel', 'auto'].filter((m) => resultats.some((r) => r.mode === m));
+    if (!modes.length) { $('resume').innerHTML = '<div class="empty">Les résultats apparaîtront ici.</div>'; return; }
+    let html = '';
+    for (const mode of modes) {
+      const titre = mode === 'manuel' ? 'Mode manuel' : 'Mode auto (jour/nuit, tempêtes)';
+      html += '<div class="card block"><h3>' + titre + '</h3><div class="scroll"><table><thead><tr><th>Variante</th><th>Graines</th>';
+      for (const [, lib] of METRIQUES) html += '<th>' + lib + (lib.match(/^(Algues|Filtreurs|Mixo|Prédat|Mobiles|Vacuoles|Armure|Odorat|Chimio)/) ? ' %' : '') + '</th>';
+      html += '</tr></thead><tbody>';
+      const ref = agreger(ordreVariantes[0], mode);
+      for (const v of ordreVariantes) {
+        const a = agreger(v, mode);
+        if (!a) continue;
+        html += '<tr><td><b>' + v + '</b></td><td>' + a.n + '</td>';
+        for (const [k, , dec, pct] of METRIQUES) {
+          let d = '';
+          if (v !== ordreVariantes[0] && ref) {
+            const sens = { P: 0, A: 0, F: 0, M: 0, od: 0, chi: 0, arm: 0, N: 0, Nmin: 1, Nmax: 0, mv: 1, vac: -1, taille: 0, div: 1, inst: -1 }[k] || 0;
+            d = deltaHtml(a[k], ref[k], dec, pct, sens);
+          }
+          html += '<td>' + fmt(a[k], dec, pct) + d + '</td>';
+        }
+        html += '</tr>';
+      }
+      html += '</tbody></table></div>';
+      for (const v of ordreVariantes) {
+        const a = agreger(v, mode);
+        if (!a) continue;
+        const crit = criteres(a, c);
+        const ok = crit.filter((x) => x[1]).length;
+        html += '<div class="chips"><b style="margin-right:6px">' + v + ' : ' + ok + '/' + crit.length + '</b>';
+        for (const [nom, bon, val] of crit) html += '<span class="chip ' + (bon ? 'ok' : 'ko') + '">' + (bon ? '✓ ' : '✗ ') + nom + ' — ' + val + '</span>';
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+    $('resume').innerHTML = html;
+  }
+
+  function dessinerDetail() {
+    if (!resultats.length) return;
+    let html = '<table><thead><tr><th>Variante</th><th>Mode</th><th>Graine</th><th>Survie</th>';
+    for (const [, lib] of METRIQUES) html += '<th>' + lib + '</th>';
+    html += '</tr></thead><tbody>';
+    for (const r of resultats) {
+      html += '<tr><td>' + r.variante + '</td><td>' + r.mode + '</td><td>' + r.graine + '</td><td>' +
+        (r.extinction > 0 ? '<span style="color:var(--ko)">éteinte à ' + r.extinction + '</span>' : 'oui') + '</td>';
+      for (const [k, , dec, pct] of METRIQUES) html += '<td>' + fmt(r[k], dec, pct) + '</td>';
+      html += '</tr>';
+    }
+    $('detail').innerHTML = html + '</tbody></table>';
+  }
+
+  function exporterCsv() {
+    const cles = METRIQUES.map((m) => m[0]);
+    const lignes = [['variante', 'mode', 'graine', 'extinction_frame'].concat(cles).join(';')];
+    for (const r of resultats) {
+      lignes.push([r.variante, r.mode, r.graine, r.extinction].concat(cles.map((k) => {
+        const pct = METRIQUES.find((m) => m[0] === k)[3];
+        return String(pct ? (r[k] * 100).toFixed(2) : r[k].toFixed(3)).replace('.', ',');
+      })).join(';'));
+    }
+    const blob = new Blob(['﻿' + lignes.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const lien = document.createElement('a');
+    lien.href = url; lien.download = 'banc_essai_simulation.csv';
+    document.body.appendChild(lien); lien.click(); document.body.removeChild(lien);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ---------- Lancement ----------
+  let enCours = false, annulation = false;
+  const maxPercent = (id, min, max) => Math.max(min, Math.min(max, +$(id).value || 0));
+
+  async function lancer() {
+    if (enCours) return;
+    $('avertissement').hidden = true;
+
+    const modes = [];
+    if ($('modeManuel').checked) modes.push('manuel');
+    if ($('modeAuto').checked) modes.push('auto');
+    if (!modes.length) { alert('Choisis au moins un mode.'); return; }
+
+    const nbGraines = Math.round(maxPercent('nbGraines', 1, 50));
+    const frames = Math.round(maxPercent('nbFrames', 500, 200000));
+
+    let surcharges = [];
+    try {
+      surcharges = parserSurcharges($('variante').value);
+      validerSurcharges(surcharges);
+    } catch (e) {
+      const a = $('avertissement'); a.hidden = false; a.textContent = e.message; return;
+    }
+
+    const variantes = [{ nom: 'Référence', surcharges: [] }];
+    if (surcharges.length) variantes.push({ nom: 'Variante', surcharges });
+    ordreVariantes = variantes.map((v) => v.nom);
+
+    const env = {
+      lumiere: maxPercent('envLumiere', 0, 200), sediment: maxPercent('envSediment', 0, 200),
+      gravite: maxPercent('envGravite', 0, 200), courant: maxPercent('envCourant', 0, 100),
+      cascade: $('envCascade').checked
+    };
+
+    const plan = [];
+    for (const mode of modes) for (let g = 1; g <= nbGraines; g++) for (const v of variantes) plan.push({ mode, graine: g, v });
+
+    resultats = [];
+    dessinerResume(); $('detail').innerHTML = '<div class="empty">Simulation en cours…</div>';
+    enCours = true; annulation = false;
+    $('btnLancer').disabled = true; $('btnStop').disabled = false; $('btnCsv').disabled = true;
+
+    const configInitiale = snapshotConfig();
+    const debut = performance.now();
+    let framesFaites = 0;
+    const framesTotal = plan.length * frames;
+
+    try {
+      for (let k = 0; k < plan.length; k++) {
+        const p = plan[k];
+        restaurerConfig(configInitiale);
+        appliquerSurcharges(p.v.surcharges);
+        const base = framesFaites;
+        const r = await simuler(
+          Object.assign({ frames, graine: p.graine, mode: p.mode }, env),
+          (i) => {
+            const fait = base + i;
+            const frac = fait / framesTotal;
+            $('barre').style.width = (frac * 100).toFixed(1) + '%';
+            const ecoule = (performance.now() - debut) / 1000;
+            const reste = frac > 0.01 ? ecoule / frac - ecoule : NaN;
+            $('statut').textContent = 'Simulation ' + (k + 1) + '/' + plan.length + ' (' + p.v.nom + ', ' + p.mode + ', graine ' + p.graine + ')' +
+              (isFinite(reste) ? ' — environ ' + (reste > 90 ? Math.round(reste / 60) + ' min' : Math.round(reste) + ' s') + ' restantes' : '');
+          },
+          () => annulation
+        );
+        if (r === null) break;
+        framesFaites += frames;
+        resultats.push(Object.assign({ variante: p.v.nom, mode: p.mode, graine: p.graine }, r));
+        dessinerResume(); dessinerDetail();
+      }
+      const duree = ((performance.now() - debut) / 1000).toFixed(0);
+      $('statut').textContent = annulation ? 'Arrêté (' + resultats.length + ' simulation(s) terminée(s)).' : 'Terminé en ' + duree + ' s.';
+      if (!annulation) $('barre').style.width = '100%';
+    } catch (e) {
+      console.error(e);
+      const a = $('avertissement'); a.hidden = false; a.textContent = 'Erreur pendant la simulation : ' + e.message;
+      $('statut').textContent = 'Erreur.';
+    } finally {
+      restaurerConfig(configInitiale);
+      enCours = false;
+      $('btnLancer').disabled = false; $('btnStop').disabled = true;
+      $('btnCsv').disabled = resultats.length === 0;
+    }
+  }
+
+  $('btnLancer').addEventListener('click', lancer);
+  $('btnStop').addEventListener('click', () => { annulation = true; });
+  $('btnCsv').addEventListener('click', exporterCsv);
+  for (const id of ['cVac', 'cA', 'cF', 'cInst']) $(id).addEventListener('input', dessinerResume);
+})();
+</script>
+</body>
+</html>

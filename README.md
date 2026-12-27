@@ -1,4 +1,4 @@
-# Simulation de la vie
+# Microcosme – De la lumière aux abysses
 
 Écosystème cellulaire en 2D : les cellules photosynthétisent, filtrent, chassent, mutent et se divisent dans un monde avec lumière, courant, sources hydrothermales, sédiments et cadavres. Un même numéro de **graine** redonne exactement le même monde, à lumière, pluie, sources et scénario identiques.
 

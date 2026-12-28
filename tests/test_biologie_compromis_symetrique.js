@@ -5,11 +5,7 @@
 //  4. l'absorption réelle est réduite (sédiment avalé)
 //  5. la chimiosynthèse réelle est réduite (part d'une source hydrothermale) et l'estimation des mixotrophes en tient compte
 const assert = require('assert');
-let echecs = 0;
-const test = (nom, f) => { try { f(); console.log('  ✓ ' + nom); } catch (e) { echecs++; console.log('  ✗ ' + nom + '\n      ' + e.message); } };
-const neuf = () => require('./charger')();
-const proche = (a, b, tol = 1e-9) => Math.abs(a - b) < tol;
-const monde = (ctx, graine = 5) => { const env = new ctx.Environnement(graine); env.cellules.length = 0; env.gridCellules.clear(); return env; };
+const { test, neuf, proche, monde, bilan } = require('./_outils');
 const cellule = (ctx, env, { x = 400, y = 50, absorbe = 0, chimio = 0, photo = true } = {}) => {
     const c = new ctx.Cellule(x, y, null, env.rng);
     c.adn.peutPhotosynthetiser = photo; if (!photo) c.adn.photosynthetise = 0;
@@ -102,6 +98,4 @@ test('gainChimioAttendu (quête des mixotrophes) tient compte du facteur', () =>
     const apres = env.gainChimioAttendu(s, cellule(ctx, env, { chimio: 1 }));
     assert.ok(apres < avant, `${apres} ≥ ${avant}`);
 });
-
-console.log(`\n=== RÉSULTAT : ${echecs} échec(s) ===`);
-process.exit(echecs ? 1 : 0);
+bilan();

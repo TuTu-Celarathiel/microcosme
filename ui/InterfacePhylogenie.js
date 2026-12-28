@@ -18,7 +18,7 @@ class InterfacePhylogenie {
         this.zoneDetails = document.getElementById('arbreDetails');
         this.selection = null;   // ligne cliquée : espèce, ou type (son .ref est la première espèce du type)
         if (!this.panneau || !this.canvas) return;
-        const onglets = [['ongletPopulation', 'vuePopulation'], ['ongletArbre', 'panneau-arbre']]
+        const onglets = [['ongletPopulation', 'vuePopulation'], ['ongletArbre', 'panneau-arbre'], ['ongletJournal', 'vueJournal']]
             .map(ids => ids.map(id => document.getElementById(id)));
         for (const [bouton] of onglets) {
             bouton.addEventListener('click', () => {
@@ -39,6 +39,22 @@ class InterfacePhylogenie {
             this.canvas.title = r ? this.details(r.e) : '';
         });
         setInterval(() => this.dessiner(), 1000);
+    }
+
+    /** Ouvre l'onglet sur une espèce (ou, si elle est trop petite pour être dessinée, sur son plus proche ancêtre visible). */
+    montrer(id) {
+        const especes = this.env.phylogenie.especes;
+        if (!especes[id] || !this.panneau) return;
+        if (this.vueTypes) this.vueTypes.checked = false;
+        if (especes[id].fin !== null) this.eteintes.checked = true;
+        document.getElementById('ongletArbre').click();
+        // La plus proche branche dessinée en remontant les ancêtres
+        let e = especes[id];
+        while (e && !this.rangees.some(r => r.e === e)) e = especes[e.parent];
+        this.selection = e || null;
+        this.dessiner();
+        const rang = this.rangees.findIndex(r => r.e === e);
+        if (rang >= 0) this.panneau.scrollTop = Math.max(0, this.canvas.offsetTop + rang * 20 - this.panneau.clientHeight / 2);
     }
 
     traits(e) { return e && e.sig ? e.sig.split(',') : []; }

@@ -1,6 +1,6 @@
 # Microcosme – De la lumière aux abysses
 
-Écosystème cellulaire en 2D : les cellules photosynthétisent, filtrent, chassent, mutent et se divisent dans un monde avec lumière, courant, sources hydrothermales, sédiments et cadavres. Un même numéro de **graine** redonne exactement le même monde, à lumière, pluie, sources et scénario identiques.
+Écosystème cellulaire en 2D : les cellules photosynthétisent, filtrent, chassent, mutent et se divisent dans un monde avec lumière, courant, sources hydrothermales, sédiments et cadavres. Un même numéro de **graine** redonne exactement le même monde, à lumière, pluie, sources et scénario identiques, sur le même navigateur (les calculs comme exp ou cos peuvent différer au dernier chiffre d'un moteur JavaScript à l'autre).
 
 ## Lancer
 
@@ -8,6 +8,8 @@
 - `batch.html` : banc d'essai sans affichage (plusieurs graines, comparaison de réglages). À garder à côté de `index.html` et `manifest.js`.
 
 Ouvrir directement le fichier dans un navigateur suffit (pas de serveur ni de compilation).
+
+Servie par un serveur (GitHub Pages par exemple), la page calcule la simulation dans un **Web Worker** (`worker/simulation.js`, `ui/PontWorker.js`, `core/Miroir.js`) et n'en affiche qu'une copie. Ouverte par double-clic, ou avec `index.html?worker=0`, elle calcule dans la page comme auparavant. Une nouvelle action de l'interface qui modifie le monde doit être transmise au worker (`REGLAGES_MONDE` ou la liste des méthodes dans `PontWorker.demarrer`).
 
 ## Organisation
 

@@ -19,11 +19,12 @@ Cellule.prototype.updateDigestion = function(environnement = null) {
         this.dureeDigestion--;
     }
     if (this.dureeAbsorption > 0) {
-        const e = this.energieEnDigestionSediment / this.dureeAbsorption;
+        // La durée peut être fractionnaire (petites miettes) : sous 1 frame, tout le reste est assimilé d'un coup
+        const e = this.energieEnDigestionSediment / Math.max(1, this.dureeAbsorption);
         this.energie += e;
         this.energieEnDigestionSediment = Math.max(0, this.energieEnDigestionSediment - e);
         assimile += e;
-        this.dureeAbsorption--;
+        this.dureeAbsorption = Math.max(0, this.dureeAbsorption - 1);
     }
     // Excrétion : digérer rejette de l'azote dans l'eau, là où se trouve la cellule
     if (environnement && assimile > 0) environnement.ajouterAzote(this.x, this.y, assimile * CONFIG.AZOTE.EXCRETION_PAR_ENERGIE);
@@ -241,6 +242,9 @@ Cellule.prototype._avancerEngloutissement = function(environnement) {
 Cellule.prototype._consommerProie = function(proie, environnement) {
     // Énergie conservée : le prédateur ne gagne qu'une part (efficaciteDigestion) de la biomasse
     // de la proie (comme pour une charogne) ; le reste part en sédiment ci-dessous.
+    // CHOIX DE CONCEPTION : seuls 40 % des réserves (COEF_RESERVES) passent dans la biomasse. Mesuré en V5.0, le chasseur
+    // gagne environ 25 % du contenu total de la proie, proche des rendements de croissance du plancton (20 à 30 %,
+    // Straile 1997) : réglage conservé.
     const biomasseTotale = proie.calculerBiomasseMort();
     const efficacite = efficaciteDigestion(this.adn);
     this.energieEnDigestionProie = biomasseTotale * efficacite;
@@ -275,6 +279,12 @@ Cellule.prototype._consommerProie = function(proie, environnement) {
 /** Estomac saturé : trop d'énergie de sédiments en cours de digestion pour en avaler davantage (CONFIG.ABSORPTION.SATURATION_ESTOMAC). */
 Cellule.prototype.estomacPlein = function() {
     return this.energieEnDigestionSediment >= CONFIG.ABSORPTION.SATURATION_ESTOMAC * this.seuilDivision;
+};
+
+/** Part de la valeur d'un sédiment que la cellule en tire (repas réel et estimation du mixotrophe). */
+Cellule.prototype.rendementSediment = function() {
+    const phago = this.adn.peutPhagocyter ? Math.min(1, this.adn.phagocytose) : 0;
+    return CONFIG.EFFICACITE_ABSORPTION * (1 - (1 - CONFIG.MALUS_ABSORPTION_PHAGOCYTOSE) * phago) * this.facteurAbsorption();
 };
 
 /** Nombre maximal de sédiments aspirés par frame : croît comme √(gène d'absorption), au moins 1. */
@@ -319,7 +329,7 @@ Cellule.prototype.updateAbsorption = function(environnement) {
     for (let i = retenus; i < C.n; i++) C.objets[i] = null;   // les autres ne sont pas retenus
 
     const phago = this.adn.peutPhagocyter ? Math.min(1, this.adn.phagocytose) : 0;
-    const malus = (1 - (1 - CONFIG.MALUS_ABSORPTION_PHAGOCYTOSE) * phago) * this.facteurAbsorption();
+    const rendement = this.rendementSediment();
     const ratioAbsorption = this.adn.absorption / CONFIG.VALEURS_UNLOCK.default_absorption;
 
     // Coût actif : le flux n'est entretenu (et payé) que lorsqu'un sédiment est dans le vortex, une seule fois par frame
@@ -349,13 +359,14 @@ Cellule.prototype.updateAbsorption = function(environnement) {
 
         if (d >= distanceContact) continue;
 
-        const facteurTaille = Math.max(1, n.valeur / CONFIG.VALEUR_SEDIMENT); // ref. absolue, pas relative au filtreur
+        const facteurTaille = n.valeur / CONFIG.VALEUR_SEDIMENT; // ref. absolue, pas relative au filtreur
 
-        this.energieEnDigestionSediment += Math.max(0, n.valeur * malus * CONFIG.EFFICACITE_ABSORPTION);
-        this.dureeAbsorption += Math.max(1, Math.min(
+        this.energieEnDigestionSediment += Math.max(0, n.valeur * rendement);
+        // Durée proportionnelle à la quantité avalée : 100 miettes de 1 coûtent autant qu'un sédiment de 100
+        this.dureeAbsorption += Math.min(
             CONFIG.DUREE_DIGESTION_SEDIMENT_MAX,
-            Math.floor(CONFIG.DUREE_DIGESTION_SEDIMENT_MIN * facteurTaille / (1 + this.adn.absorption * 0.3))
-        ));
+            CONFIG.DUREE_DIGESTION_SEDIMENT_MIN * facteurTaille / (1 + this.adn.absorption * 0.3)
+        );
 
         n.valeur = 0;
         environnement.gridSediments.remove(n);
@@ -374,10 +385,17 @@ Cellule.prototype.updateAbsorption = function(environnement) {
  * Famine instantanée, dans [0, 1] : 0 tant que l'énergie dépasse STRESS_FAMINE_SEUIL × seuil de
  * division, puis linéaire jusqu'à 1 à énergie nulle. Ne coûte presque rien (aucun scan de grille).
  */
+/** LA définition de « affamée » (stress, ralentissement, chasse des proches) : sous le seuil, hors délai de grâce. */
+Cellule.prototype.estAffamee = function() {
+    return this.age - (this.ageDerniereDivision || 0) >= CONFIG.DELAI_GRACE_DIVISION
+        && this.energie < CONFIG.STRESS_FAMINE_SEUIL * this.seuilDivision;
+};
+
 Cellule.prototype.calculerStressInstantane = function() {
+    if (!this.estAffamee()) return 0;
     const ratio = this.energie / this.seuilDivision;
     const seuil = CONFIG.STRESS_FAMINE_SEUIL;
-    return ratio < seuil ? Math.min(1, 1 - ratio / seuil) : 0;
+    return Math.min(1, 1 - ratio / seuil);
 };
 
 /**

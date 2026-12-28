@@ -6,14 +6,10 @@
 //  5. perte constante par division (taux, indépendance de la valeur, organe fondateur protégé)
 //  6. organes fantômes
 const assert = require('assert');
-const vm = require('vm');
-let echecs = 0;
-const test = (nom, f) => { try { f(); console.log('  ✓ ' + nom); } catch (e) { echecs++; console.log('  ✗ ' + nom + '\n      ' + e.message); } };
-const neuf = () => { const ctx = require('./charger')(); ctx.ORGANES = vm.runInContext('ORGANES', ctx); ctx.chancePerteOrgane = vm.runInContext('chancePerteOrgane', ctx); return ctx; };
-const proche = (a, b, tol = 1e-9) => Math.abs(a - b) < tol;
+const { test, neuf, proche, monde: mondeSansCellules, bilan } = require('./_outils');
 
 // Monde vide et mère prête à se diviser (énergie très large), sans autre mutation que celle qu'on teste
-const monde = (ctx, graine = 7) => { const env = new ctx.Environnement(graine); env.cellules.length = 0; env.gridCellules.clear(); return env; };
+const monde = (ctx, graine = 7) => mondeSansCellules(ctx, graine);
 const isoler = (CONFIG, organeActif) => {
     for (const k of Object.keys(CONFIG.MUTATIONS_UNLOCK)) CONFIG.MUTATIONS_UNLOCK[k] = 0;
     if (organeActif) CONFIG.MUTATIONS_UNLOCK[organeActif] = 1;
@@ -160,6 +156,4 @@ test('même graine → même monde après 300 cycles (la perte tire dans le gén
     assert.strictEqual(a.cellules.length, b.cellules.length);
     for (let i = 0; i < a.cellules.length; i++) assert.strictEqual(a.cellules[i].energie, b.cellules[i].energie);
 });
-
-console.log(`\n=== RÉSULTAT : ${echecs} échec(s) ===`);
-process.exit(echecs ? 1 : 0);
+bilan();

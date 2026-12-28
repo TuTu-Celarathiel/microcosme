@@ -73,7 +73,7 @@ Enregistreur.prototype._construireSnapshot = function(environnement) {
     const encoderGrille = (grille, reg) => grille.grid.map(cas => cas.filter(o => reg.ids.has(o)).map(o => reg.ids.get(o)));
 
     const { cellules: _c, cadavres: _d, sediments: _s, rng, sources, gridCellules, gridSediments, gridCadavres,
-            ombreCumulee, ombreVersion, azote, azoteVersion, _recepteursSource, phylogenie, ombreSouris,
+            ombreCumulee, ombreVersion, azote, azoteVersion, _recepteursSource, phylogenie, journal, ombreSouris,
             predateurs: _p, nbPredateurs: _n,   // transitoires, reconstruits à chaque frame (mettreAJourCellules) : inutiles à sauvegarder
             ...monde } = env;
 
@@ -106,7 +106,8 @@ Enregistreur.prototype._construireSnapshot = function(environnement) {
             cadavres: encoderGrille(env.gridCadavres, cadavres)
         },
         historique: { donnees: this.donnees },
-        phylogenie: phylogenie.especes
+        phylogenie: phylogenie.especes,
+        journal: journal.exporter()
     };
 
     return snapshot;

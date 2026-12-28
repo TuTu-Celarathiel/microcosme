@@ -6,6 +6,7 @@ const scene = ({ proche, ratio, yeux = false, mobile = true }) => {
     const base = new ctx.Cellule(0, 0, null, env.rng).adn;
     const poser = (x, adn, r) => {
         const c = new ctx.Cellule(x, 100, { ...base, ...adn }, env.rng);
+        c.age = 1000;   // adulte : hors délai de grâce
         c.energie = c.seuilDivision * r; c.calculerTailleActuelle();
         env.cellules.push(c); env.gridCellules.insert(c);
         return c;

@@ -281,7 +281,6 @@ Environnement.prototype.mettreAJourCadavres = function() {
         const perteCeTick = cad.biomasseRestante * cad.vitesseDecomposition;
         cad.biomasseRestante -= perteCeTick;
         cad.biomasseAccumulee += perteCeTick;
-        this.libererAzoteDecomposition(cad.x, cad.y, perteCeTick);
         cad.rayon = Math.sqrt(Math.max(0, cad.biomasseRestante) / Math.PI);
         cad.prochainEjection--;
 

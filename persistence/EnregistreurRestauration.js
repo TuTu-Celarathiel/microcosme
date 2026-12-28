@@ -284,8 +284,27 @@ Enregistreur.prototype._preparerSnapshot = function(donnees, env) {
             || !(e.taille === undefined || (Number.isFinite(e.taille) && e.taille > 0))) this._erreur(`phylogenie[${i}] est invalide`);
     });
 
+    // --- Journal des premières fois (absent des anciens fichiers : repart vide)
+    let journal = null;
+    if (d.journal !== undefined) {
+        journal = this._objet(d.journal, 'journal');
+        this._entier(journal.prochainJalon, 'journal.prochainJalon', 1, Number.MAX_SAFE_INTEGER);
+        for (const nom of ['connus', 'branches', 'eteintes', 'etablies', 'perdues']) {
+            this._tableau(nom === 'connus' ? journal.connus : journal[nom] ?? [], `journal.${nom}`).forEach((cle, i) => {
+                if (typeof cle !== 'string') this._erreur(`journal.${nom}[${i}] doit être un texte`);
+            });
+        }
+        if (journal.pic !== undefined) this._nombre(journal.pic, 'journal.pic');
+        this._tableau(journal.entrees, 'journal.entrees').forEach((e, i) => {
+            this._objet(e, `journal.entrees[${i}]`);
+            if (typeof e.cle !== 'string' || !Number.isFinite(e.cycle) || !(e.jalon === null || Number.isInteger(e.jalon))) {
+                this._erreur(`journal.entrees[${i}] est invalide`);
+            }
+        });
+    }
+
     return {
-        especes, affectations, graine, etatRng, sources, ombre, azote, nb,
+        journal, especes, affectations, graine, etatRng, sources, ombre, azote, nb,
         cellules, sediments, cadavres,
         grilles: {
             cellules:  grilleCellules,
@@ -321,4 +340,9 @@ Enregistreur.prototype._appliquerSnapshot = function(p, env) {
         for (const c of env.cellules) delete c.espece;
         env.phylogenie.recenser(env.cellules, env.cycle);
     }
+    env.journal.vider();
+    if (p.journal) env.journal.charger(p.journal);
+    else env.journal.connaitre(env.cellules);
+    // Sans l'arbre, les espèces ont été renumérotées : les anciens numéros désigneraient d'autres branches
+    if (!p.especes.length) for (const e of env.journal.entrees) e.espece = null;
 };

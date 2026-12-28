@@ -3,10 +3,8 @@
 //  2. HISTORIQUE ET CSV : enregistrerFrame, reinitialiser, genererCSV
 //  3. ANCIENS FORMATS : refusés avec un message clair, sans toucher au monde en cours
 const assert = require('assert');
-let echecs = 0;
-const test = (nom, f) => { try { f(); console.log('  ✓ ' + nom); } catch (e) { echecs++; console.log('  ✗ ' + nom + '\n      ' + e.message); } };
-const neuf = () => require('./charger')();
 const MANIFEST = require('../manifest.js');
+const { test, neuf, bilan } = require('./_outils');
 
 // ------------------------------------------------------------
 console.log('=== 1. ORGANISATION ===');
@@ -85,6 +83,4 @@ test('un snapshot (version 4) se recharge', () => {
     assert.doesNotThrow(() => rec.restaurerSnapshot(f, env));
     assert.strictEqual(env.cellules.length, src.cellules.length);
 });
-
-console.log(`\n=== RÉSULTAT : ${echecs} échec(s) ===`);
-process.exit(echecs ? 1 : 0);
+bilan();

@@ -24,7 +24,7 @@ const MANIFEST = {
         'config/Prng', 'spatial/SpatialGridIncremental', 'spatial/SpatialGridCSR', 'config/config',
         'biology/CelluleOrganes', 'analytics/Statistiques', 'analytics/Phylogenie',
         'biology/Cellule', 'biology/CellulePhysique', 'biology/CelluleComportement', 'biology/CelluleCapteurs', 'biology/CelluleNutrition', 'biology/CelluleMutation',
-        'core/Environnement', 'core/EnvironnementLumiere', 'core/EnvironnementCourant', 'core/EnvironnementSources', 'core/EnvironnementRessources', 'core/EnvironnementAzote', 'core/EnvironnementOutils',
+        'core/Journal', 'core/Environnement', 'core/EnvironnementLumiere', 'core/EnvironnementCourant', 'core/EnvironnementSources', 'core/EnvironnementRessources', 'core/EnvironnementAzote', 'core/EnvironnementOutils', 'core/Miroir',
     ],
     lancement:  ['scenarios/Lancement'],                  // scénarios de départ (« Nouveau monde »)
     sauvegarde: ['persistence/Enregistreur',                // la classe + l'historique des statistiques (à charger EN PREMIER : les suivants l'étendent)
@@ -33,7 +33,7 @@ const MANIFEST = {
                  'persistence/EnregistreurRestauration'],   // rechargement atomique d'un snapshot + outils de validation
     rendu:      ['rendering/RenduCellule', 'rendering/RenduEnvironnement'],
     interface:  ['ui/InterfaceSimulation', 'ui/InterfaceCamera', 'ui/InterfaceControles', 'ui/InterfaceCellule',
-                 'ui/InterfaceEnregistreur', 'ui/InterfaceStatistiques', 'ui/InterfaceLancement', 'ui/InterfacePhylogenie', 'ui/InterfaceOutils'],
+                 'ui/InterfaceEnregistreur', 'ui/InterfaceStatistiques', 'ui/InterfaceLancement', 'ui/InterfacePhylogenie', 'ui/InterfaceOutils', 'ui/InterfaceJournal', 'ui/PontWorker'],
     principal:  ['ui/main'],
 
     /** Chemins (sans .js, relatifs à la racine du projet) des groupes demandés, dans l'ordre de chargement. */

@@ -9,6 +9,14 @@ const test = (nom, f) => { try { f(); console.log('  ✓ ' + nom); } catch (e) {
 /** Noyau de simulation neuf, chargé dans un contexte isolé (CONFIG compris : aucun test ne contamine les autres). */
 const neuf = () => require('./charger')();
 
+/** Égalité de deux nombres à une tolérance près. */
+const proche = (a, b, tol = 1e-9) => Math.abs(a - b) < tol;
+
+/** Variante sans exception : un message si la condition est vraie, un autre sinon. */
+const OK = (m) => console.log('  ✓ ' + m);
+const KO = (m) => { echecs++; console.log('  ✗ ' + m); };
+const verifier = (condition, ok, ko) => condition ? OK(ok) : KO(ko || ok);
+
 /** Monde sans cellule de départ. */
 const monde = (ctx, graine = 5) => { const env = new ctx.Environnement(graine); env.cellules.length = 0; env.gridCellules.clear(); return env; };
 
@@ -39,4 +47,4 @@ const cellule = (ctx, env, x, y, { taille = 5, pred = false, armure = 0, absorbe
 /** À appeler en dernière ligne d'un fichier de test : résumé, et code de sortie non nul s'il y a des échecs. */
 const bilan = () => { console.log(`\n=== RÉSULTAT : ${echecs} échec(s) ===`); process.exit(echecs ? 1 : 0); };
 
-module.exports = { assert, test, neuf, monde, vide, somme, cadavre, cellule, bilan };
+module.exports = { assert, test, proche, OK, KO, verifier, neuf, monde, vide, somme, cadavre, cellule, bilan };

@@ -111,6 +111,8 @@ const ORGANES = {
         // Effets physiques propres à l'armure
         facteurPoids:         (adn) => 1 + adn.armure * CONFIG.MALUS_ARMURE_FLOTTAISON,
         malusVitesse:         (adn) => Math.max(0.1, 1 - adn.armure * CONFIG.MALUS_ARMURE_VITESSE),
+        // CHOIX DE CONCEPTION : l'armure ne « bloque » pas la fuite. Elle fait paraître la cible plus grosse (plus difficile
+        // à avaler) et la ralentit (malusVitesse, ci-dessus) ; elle ne doit pas être comptée une seconde fois dans la fuite.
         bonusTailleApparente: (adn) => adn.armure * CONFIG.ARMURE_BONUS_TAILLE,
     },
 

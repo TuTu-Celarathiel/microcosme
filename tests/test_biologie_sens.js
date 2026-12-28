@@ -3,12 +3,8 @@
 //  2. la portée suit la taille ; sans organe, portée nulle ; la vue s'éteint dans le noir, pas l'odorat
 //  3. sauvegarde / restauration : les gènes de vue et d'odorat se rechargent à l'identique
 const assert = require('assert');
-let echecs = 0;
-const test = (nom, f) => { try { f(); console.log('  ✓ ' + nom); } catch (e) { echecs++; console.log('  ✗ ' + nom + '\n      ' + e.message); } };
-const neuf = () => require('./charger')();
-const proche = (a, b, tol = 1e-9) => Math.abs(a - b) < tol;
+const { test, neuf, proche, monde, bilan } = require('./_outils');
 
-const monde = (ctx, graine = 5) => { const env = new ctx.Environnement(graine); env.cellules.length = 0; env.gridCellules.clear(); return env; };
 const cellule = (ctx, env, adn = {}, y = 50) => {
     const c = new ctx.Cellule(400, y, null, env.rng);
     Object.assign(c.adn, adn);
@@ -115,5 +111,4 @@ test('un snapshot se recharge sans toucher aux gènes des sens', () => {
     assert.strictEqual(c2.adn.visionPorteeMax, 4); assert.strictEqual(c2.adn.odorat, 6);
     assert.strictEqual(ctx.CONFIG.VALEURS_UNLOCK.default_odorat, 6);
 });
-console.log(`\n=== RÉSULTAT : ${echecs} échec(s) ===`);
-process.exit(echecs ? 1 : 0);
+bilan();

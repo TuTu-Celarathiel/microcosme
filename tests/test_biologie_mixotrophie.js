@@ -5,13 +5,8 @@
 //  4. perception : une cellule ne va que vers ce qu'elle perçoit (organe + capteur), et choisit le plus nourrissant
 //  5. sans cible perçue : marche au hasard ; l'algue pure monte toujours
 const assert = require('assert');
-const vm = require('vm');
-let echecs = 0;
-const test = (nom, f) => { try { f(); console.log('  ✓ ' + nom); } catch (e) { echecs++; console.log('  ✗ ' + nom + '\n      ' + e.message); } };
-const neuf = () => { const ctx = require('./charger')(); ctx.ComportementMouvement = vm.runInContext('ComportementMouvement', ctx); return ctx; };
-const proche = (a, b, tol = 1e-9) => Math.abs(a - b) < tol;
+const { test, neuf, proche, monde, bilan } = require('./_outils');
 
-const monde = (ctx, graine = 5) => { const env = new ctx.Environnement(graine); env.cellules.length = 0; env.gridCellules.clear(); return env; };
 // Cellule photosynthétique ; options : absorption (valeur), odorat et vue (gènes : extensions en rayons corporels), chimio (valeur), pred
 const cellule = (ctx, env, { x = 400, y = 50, absorbe = 0, odorat = 0, vue = 0, chimio = 0, photo = true, pred = false } = {}) => {
     const c = new ctx.Cellule(x, y, null, env.rng);
@@ -139,6 +134,4 @@ test('l\'algue pure remonte toujours (la lumière est vers le haut)', () => {
     const moy = derive(ctx, (cell, v) => c.comportement.seDeplacer(cell, v));
     assert.ok(moy < -0.2, `dérive moyenne ${moy}`);
 });
-
-console.log(`\n=== RÉSULTAT : ${echecs} échec(s) ===`);
-process.exit(echecs ? 1 : 0);
+bilan();

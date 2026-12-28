@@ -89,7 +89,7 @@ class Environnement {
         this.frameCounter = 0;
         this.OMBRE_INTERVAL = 5;    // Recalcul ombrage toutes les 5 frames
         // Azote : un nombre par case, même grille que l'ombrage (voir EnvironnementAzote.js). La photosynthèse le consomme.
-        this.intensiteAzote = 1;    // multiplicateur de tous les apports et de la réserve profonde (0 = monde sans azote neuf)
+        this.intensiteAzote = 1;    // multiplicateur des apports neufs et de la réserve profonde, pas du recyclage (0 = monde sans azote neuf)
         this.azote = null;          // créé par initialiserAzote() (appelé par init)
         this.azoteVersion = 0;      // Incrémenté à chaque changement du champ : le cache du fond du rendu s'en sert
         this.ombresJoueur = [];      // bandes d'ombre fixées par le joueur : { x, rayon }
@@ -103,6 +103,7 @@ class Environnement {
         this.options = { pasDeSedimentMort: false };
 
         this.phylogenie = new Phylogenie();
+        this.journal = new Journal();
         this.init();
     }
 
@@ -153,6 +154,7 @@ class Environnement {
         this.ombreVersion++;
 
         this.phylogenie.vider();
+        this.journal.vider();
         this.init();
     }
 
@@ -179,6 +181,7 @@ class Environnement {
         this.semerChimiosynthetiques();
         this.initialiserAzote();
         this.phylogenie.recenser(this.cellules, 0);
+        this.journal.connaitre(this.cellules);
     }
 
     /** Un pas de simulation : enchaîne les étapes ci-dessous, dans cet ordre. */
@@ -267,12 +270,16 @@ class Environnement {
             if (enfant) {
                 if (estChasseur(enfant.adn)) { this.predateurs.push(enfant); this.nbPredateurs++; }
                 nouvellesCellules.push(enfant);
+                this.journal.naissance(enfant, this.cycle);
                 grille.insert(enfant);
             }
         }
         
         // Boucle et non push(...tableau) : la décomposition en arguments dépasse la pile d'appels si les naissances sont très nombreuses
         for (let i = 0; i < nouvellesCellules.length; i++) this.cellules.push(nouvellesCellules[i]);
-        if (this.cycle % 60 === 0) this.phylogenie.recenser(this.cellules, this.cycle);
+        if (this.cycle % 60 === 0) {
+            this.phylogenie.recenser(this.cellules, this.cycle);
+            this.journal.recensement(this.phylogenie, this.cellules, this.cycle);
+        }
     }
 }

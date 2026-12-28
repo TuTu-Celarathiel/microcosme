@@ -102,6 +102,9 @@ Cellule.prototype.updateComportement = function(environnement) {
 
     // D'abord, vérifier s'il y a un danger immédiat
     const stadeNage = stadeFlagelle(this.adn);
+    // CHOIX DE CONCEPTION : fuir demande plusieurs conditions (nager assez bien ET percevoir le prédateur, par la vue ou
+    // l'odorat). Une proie qui ne les réunit pas peut foncer sur son chasseur : des fuites rares sont donc normales.
+    // La fuite agit surtout AVANT le contact ; un engloutissement commencé est très rarement rompu.
     // Fuir demande la nage dirigée, ou un œil au moins en coupe qui permet à un nageur au hasard de s'écarter
     const peutFuir = stadeNage === 3 || (stadeNage === 2 && stadeVue(this.adn) >= 2);
     const predateur = peutFuir ? this.detecterPredateur(environnement) || this.flairerPredateur(environnement) : null;   // inutile de scanner si la cellule ne peut pas bouger
@@ -135,20 +138,32 @@ Cellule.prototype.updateComportement = function(environnement) {
     
     if (stadeNage > 0) {
         const x0 = this.x, y0 = this.y;
+        // Longueur maximale du pas : cap, cils et phototaxie se combinent sans jamais s'additionner au-delà
+        let allureMax = this.adn.vitesseMax * this._facteurOrgane('malusVitesse');
         if (stadeNage === 1) {
-            this.deplacementParDefaut();       // cils : légère agitation, jamais de cap vers une cible
+            allureMax = this.deplacementParDefaut();       // cils : légère agitation, jamais de cap vers une cible
         } else if (stadeNage === 2) {
-            this.nageAuHasard(environnement);
+            allureMax = this.nageAuHasard(environnement);
         } else if (this.cible) {
             this.deplacementVersCible();
             if (this.cible.type === 'CELLULE') this.devierAuFlair(this.cible.objet, x0, y0, environnement);
+        } else if (this.adn.peutChimiosynthetiser && environnement.proximiteSource(this.x, this.y) >= 0.5) {
+            allureMax = this.deplacementParDefaut();       // déjà bien placée dans un panache : elle y reste
         } else {
-            this.deplacementParDefaut();
+            // Rien en vue : elle explore en nageant, au ralenti si elle est affamée
+            allureMax = this.nageAuHasard(environnement, this.estAffamee() ? CONFIG.VITESSE_REPOS : 1);
         }
         // Phototaxie : dès la tache sensible, cils et nage au hasard tirent vers le plus clair
-        if (stadeNage < 3 && this.adn.peutPhotosynthetiser && stadeVue(this.adn) >= 1) this.phototaxie(environnement);
+        if ((stadeNage < 3 || !this.cible) && this.adn.peutPhotosynthetiser && stadeVue(this.adn) >= 1) this.phototaxie(environnement);
+        this.limiterPas(x0, y0, allureMax);
         this.facturerNage(x0, y0);
     }
+};
+
+/** Ramène le déplacement depuis (x0, y0) à la longueur `max`, sans changer sa direction. */
+Cellule.prototype.limiterPas = function(x0, y0, max) {
+    const dx = this.x - x0, dy = this.y - y0, d = Math.hypot(dx, dy);
+    if (d > max) { this.x = x0 + dx * max / d; this.y = y0 + dy * max / d; }
 };
 
 /** Compare la lumière et l'azote ici, au-dessus, au-dessous et sur les côtés, et dérive vers le plus clair. */
@@ -186,7 +201,7 @@ Cellule.prototype.facturerNage = function(x0, y0) {
  * Nage en ligne et culbutes (comme beaucoup de bactéries) : la cellule ne perçoit aucune direction, mais elle garde son cap
  * plus longtemps tant que sa situation ne se dégrade pas. Elle change aussi de cap contre un bord.
  */
-Cellule.prototype.nageAuHasard = function(environnement) {
+Cellule.prototype.nageAuHasard = function(environnement, allure = 1) {
     const F = CONFIG.FLAGELLE;
     if (this.age % F.INTERVALLE_MEMOIRE === 0) {
         // Ce qu'elle compare : la lumière reçue si elle photosynthétise, sinon ses réserves
@@ -194,7 +209,7 @@ Cellule.prototype.nageAuHasard = function(environnement) {
         if (this.rng() < (signal >= this.signalRepere ? F.CULBUTE_SI_MIEUX : F.CULBUTE_SINON)) this.capNage = this.rng() * Math.PI * 2;
         this.signalRepere = signal;
     }
-    const v = this.adn.vitesseMax * this._facteurOrgane('malusVitesse') * (this.dureeDigestion > 0 ? CELLULE_CONSTANTS.DIGESTION_SPEED_FACTOR : 1);
+    const v = allure * this.adn.vitesseMax * this._facteurOrgane('malusVitesse') * (this.dureeDigestion > 0 ? CELLULE_CONSTANTS.DIGESTION_SPEED_FACTOR : 1);
     this.x += Math.cos(this.capNage) * v;
     this.y += Math.sin(this.capNage) * v;
     this.comportement.seDeplacer(this, v * 0.5);   // elle garde la tendance des cils (remonter, descendre)
@@ -203,6 +218,7 @@ Cellule.prototype.nageAuHasard = function(environnement) {
         || this.y < CELLULE_CONSTANTS.MARGIN_TOP + r || this.y > environnement.mondeHauteur - CELLULE_CONSTANTS.MARGIN_BOTTOM - r) {
         this.capNage = this.rng() * Math.PI * 2;
     }
+    return v;
 };
 
 Cellule.prototype.deplacementVersCible = function() {
@@ -219,8 +235,10 @@ Cellule.prototype.deplacementVersCible = function() {
 
 Cellule.prototype.deplacementParDefaut = function() {
     // Affamée et sans cible, la cellule se repose : elle dérive lentement et dépense peu
-    const allure = this.energie < CONFIG.STRESS_FAMINE_SEUIL * this.seuilDivision ? CONFIG.VITESSE_REPOS : 1;
-    this.comportement.seDeplacer(this, this.adn.vitesseMax * this._facteurOrgane('malusVitesse') * allure);
+    const allure = this.estAffamee() ? CONFIG.VITESSE_REPOS : 1;
+    const v = this.adn.vitesseMax * this._facteurOrgane('malusVitesse') * allure;
+    this.comportement.seDeplacer(this, v);
+    return v;
 };
 
 // ----------------------------------------

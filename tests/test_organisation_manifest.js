@@ -32,7 +32,8 @@ test('aucun fichier listé deux fois (ni deux fichiers de même nom)', () => {
     assert.deepStrictEqual(noms.filter((n, i) => noms.indexOf(n) !== i), [], 'deux fichiers portent le même nom');
 });
 test("tout .js du projet est dans le manifest (sinon il ne serait jamais chargé)", () => {
-    const orphelins = jsDuProjet().filter(f => f !== 'manifest' && !listes_fichiers.includes(f));
+    // worker/simulation.js est lancé par new Worker (ui/PontWorker.js), pas par une balise <script>
+    const orphelins = jsDuProjet().filter(f => f !== 'manifest' && f !== 'worker/simulation' && !listes_fichiers.includes(f));
     assert.deepStrictEqual(orphelins, []);
 });
 test('aucun .js à la racine en dehors de manifest.js', () => {

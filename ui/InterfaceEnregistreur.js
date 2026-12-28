@@ -187,8 +187,11 @@ class InterfaceEnregistreur {
     }
 
     sauvegarderSnapshot() {
+        if (this.pont?.enPanne) { alert('Sauvegarde impossible : la simulation s’est arrêtée. Rechargez la page.'); return; }
         const dateStr = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
         const avecArbre = document.getElementById('snapshotAvecArbre')?.checked !== false;
-        this.telecharger(this.enregistreur.snapshotEnTexte(this.env, { avecArbre }), 'application/json', `snapshot_ecosysteme_${dateStr}.json`);
+        const telecharger = (texte) => this.telecharger(texte, 'application/json', `snapshot_ecosysteme_${dateStr}.json`);
+        if (this.pont?.actif) this.pont.snapshot(avecArbre).then(telecharger);   // seul le worker a l'état complet
+        else telecharger(this.enregistreur.snapshotEnTexte(this.env, { avecArbre }));
     }
 }

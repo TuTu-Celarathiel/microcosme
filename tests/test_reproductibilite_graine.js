@@ -1,14 +1,6 @@
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const dir = process.argv[2] || path.join(__dirname, '..');  // par défaut : dossier parent du test, d'où qu'on le lance
-function charger() {
-  const ctx = vm.createContext({ console, crypto: require('crypto').webcrypto, structuredClone });
-  // Math.random est PIÉGÉ : si le noyau l'appelle, le test échoue.
-  const M = Object.create(Math); M.random = () => { throw new Error('Math.random appelé dans le noyau !'); };
-  ctx.Math = M;
-  const files = require(path.join(dir, 'manifest.js')).fichiers('simulation', 'lancement', 'sauvegarde');
-  vm.runInContext(files.map(f => fs.readFileSync(`${dir}/${f}.js`, 'utf8')).join('\n;\n') + '\n;this.Environnement=Environnement;this.Enregistreur=Enregistreur;this.creerPRNG=creerPRNG;this.Cellule=Cellule;this.CONFIG=CONFIG;', ctx);
-  return ctx;
-}
+const charger = () => require('./charger')(dir);
 const ctx = charger();
 const empreinte = (env) => {
   let h = 0; const add = (v) => { h = (Math.imul(h ^ Math.round(v * 1e6), 16777619) + 12345) | 0; };

@@ -41,13 +41,13 @@ test('cascade : injecte en surface au point d\'arrivée', () => {
     assert.ok(env.azote[Math.floor(300 / 20)] > 0);
     assert.strictEqual(env.azote.slice(40).reduce((t, v) => t + v, 0), 0);
 });
-test('cadavre et sédiment qui se décomposent libèrent de l\'azote', () => {
+test('recyclage : un cadavre suivi jusqu\'à disparition libère l\'azote une seule fois', () => {
     const ctx = neuf(); const env = vide(ctx); env.azote.fill(0);
-    cadavre(env, { x: 300, y: env.mondeHauteur - 10, biomasseRestante: 100, vitesseDecomposition: 0.05 });
-    env.mettreAJourCadavres();
-    const n1 = somme(env); assert.ok(n1 > 0, 'cadavre');
-    env.ajouterSediments(100, env.mondeHauteur - 10, 100, 1); env.mettreAJourSediments();
-    assert.ok(somme(env) > n1, 'sédiment');
+    cadavre(env, { biomasseRestante: 1000, biomasseInitiale: 1000 });
+    for (let i = 0; i < 300000 && (env.cadavres.length || env.sediments.length); i++) { env.mettreAJourCadavres(); env.mettreAJourSediments(); }
+    assert.strictEqual(env.cadavres.length + env.sediments.length, 0);
+    const attendu = 1000 * ctx.CONFIG.AZOTE.RATIO_AZOTE_BIOMASSE;
+    assert.ok(Math.abs(somme(env) - attendu) < 0.01 * attendu, `${somme(env)} au lieu de ${attendu}`);
 });
 test('ACTIF = false : champ nul, aucun calcul', () => {
     const ctx = neuf(); ctx.CONFIG.AZOTE.ACTIF = false; const env = new ctx.Environnement(3);

@@ -11,19 +11,10 @@ const args = process.argv.slice(2);
 const dir = args.find(a => !a.startsWith('--')) || path.join(__dirname, '..');
 const opt = (n, d) => { const a = args.find(x => x.startsWith('--' + n + '=')); return a ? a.split('=')[1] : d; };
 const CYCLES = +opt('cycles', 1500), GRAINE = +opt('graine', 1);
+const { proche, OK, KO, bilan } = require('./_outils');
+const charger = () => require('./charger')(dir);
 
-function charger() {
-  const ctx = vm.createContext({ console, crypto: require('crypto').webcrypto, structuredClone });
-  const M = Object.create(Math); M.random = () => { throw new Error('Math.random appelé dans le noyau !'); }; ctx.Math = M;
-  const files = require(path.join(dir, 'manifest.js')).fichiers('simulation', 'lancement', 'sauvegarde');
-  vm.runInContext(files.map(f => fs.readFileSync(`${dir}/${f}.js`, 'utf8')).join('\n;\n') +
-    '\n;this.Environnement=Environnement;this.CONFIG=CONFIG;this.LANCEMENT=LANCEMENT;', ctx);
-  return ctx;
-}
 const ctxDepart = charger;
-let echecs = 0;
-const OK = (m) => console.log('  ✓ ' + m);
-const KO = (m) => { echecs++; console.log('  ✗ ' + m); };
 const verif = (cond, ok, ko) => cond ? OK(ok) : KO(ko);
 const instantane = (C) => JSON.stringify([C.CAPACITES_DEPART, C.MUTATIONS_UNLOCK, C.SOURCES_HYDROTHERMALES.CHIMIO_DEPART_PAR_SOURCE, C.SOURCES_HYDROTHERMALES.CHIMIO_DEPART_EXCLUSIF]);
 const ORG = { photosynthetise: 'peutPhotosynthetiser', chimiosynthese: 'peutChimiosynthetiser', absorption: 'peutAbsorber', movement: 'peutBouger',
@@ -78,8 +69,8 @@ console.log('\n=== MUTAGENÈSE INDUITE PAR LE STRESS (réponse SOS) ===');
   verif(M.MODE === undefined && ctx.LANCEMENT.MODES_MUTATION === undefined, 'modes « neutre » et « orienté » supprimés', 'un mode de mutation subsiste');
 
   const env = new ctx.Environnement(5); const mere = env.cellules[0];
+  mere.age = 1000;   // adulte : hors délai de grâce
   const facteur = (m) => { mere.stressLisse.energie = m; return mere.facteurFrequenceMutation(); };
-  const proche = (a, b) => Math.abs(a - b) < 1e-9;
   verif(proche(facteur(0), 1) && proche(facteur(0.2), 1), 'sous le seuil (stress ≤ 0,2) : facteur = 1', 'le facteur dépasse 1 sous le seuil');
   verif(proche(facteur(0.35), 1 + M.INFLUENCE_FREQUENCE_STRESS * 0.25), 'stress 0,35 : s = 0,5 → facteur = 1 + I × 0,25 (réponse quadratique)', `facteur(0,35) = ${facteur(0.35)}`);
   verif(proche(facteur(1), 1 + M.INFLUENCE_FREQUENCE_STRESS), 'stress 1 : facteur = 1 + I', `facteur(1) = ${facteur(1)}`);
@@ -180,6 +171,4 @@ console.log('\n=== REPRODUCTIBILITÉ DU LANCEMENT ===');
   const a = lancer(7), b = lancer(7), c = lancer(8);
   verif(a === b && a !== c, 'même scénario + même graine = même monde ; une autre graine donne un autre monde', 'le lancement n\'est pas reproductible');
 }
-
-console.log(`\n=== RÉSULTAT : ${echecs} échec(s) ===`);
-if (echecs > 0) process.exit(1);
+bilan();

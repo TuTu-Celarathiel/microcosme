@@ -229,11 +229,15 @@
 					<div class="panel-header onglets" role="tablist">
 						<button type="button" role="tab" class="btn btn-ghost" id="ongletPopulation" aria-selected="true" aria-controls="vuePopulation">📈 Population</button>
 						<button type="button" role="tab" class="btn btn-ghost" id="ongletArbre" aria-selected="false" aria-controls="panneau-arbre">🌳 Arbre phylogénique</button>
+						<button type="button" role="tab" class="btn btn-ghost" id="ongletJournal" aria-selected="false" aria-controls="vueJournal">📜 Journal</button>
 					</div>
 					<div class="panel-body vue-onglet" id="vuePopulation" role="tabpanel">
 						<div id="graph-container">
 							<div id="ma-legende-custom"></div>
 						</div>
+					</div>
+					<div class="panel-body vue-onglet" id="vueJournal" role="tabpanel" hidden>
+						<div id="journalListe"></div>
 					</div>
 					<div class="panel-body vue-onglet" id="panneau-arbre" role="tabpanel" hidden>
 						<label style="display: block; margin-bottom: 8px"><input type="checkbox" id="arbreEteintes"> Montrer les éteintes</label>

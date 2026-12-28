@@ -82,7 +82,7 @@ class ComportementMixotrophe extends ComportementBase {
         if (adn.peutAbsorber && !cellule.estomacPlein()) {
             const cible = cellule.rechercherSedimentPercu(environnement);
             if (cible) {
-                const v = cible.objet.valeur * CONFIG.EFFICACITE_ABSORPTION * cellule.facteurAbsorption();
+                const v = cible.objet.valeur * cellule.rendementSediment();
                 if (v > meilleureValeur) { meilleureValeur = v; meilleure = cible; }
             }
         }

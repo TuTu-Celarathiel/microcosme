@@ -10,7 +10,7 @@
 //   - réserve profonde : la rangée du bas est rappelée vers CONCENTRATION_FOND (la surface démarre appauvrie) ;
 //   - sources hydrothermales : injection à l'orifice ; cascade : injection en surface à son point d'arrivée ;
 //   - remontées : colonnes d'eau profonde temporaires et mobiles ;
-//   - décomposition : cadavres et sédiments qui se dégradent libèrent RATIO_AZOTE_BIOMASSE × la valeur perdue.
+//   - décomposition : les sédiments (dont ceux issus des cadavres) qui se dégradent libèrent RATIO_AZOTE_BIOMASSE × la valeur perdue.
 // Devenir : transporté par le courant (advection amont conservative), mélangé (diffusion), perdu lentement (dénitrification).
 // Parois fermées : rien ne sort par les bords.
 // ========================================
@@ -89,7 +89,7 @@ Environnement.prototype.ajouterAzote = function(x, y, quantite) {
     let cx = Math.floor(x / g.cellSize), cy = Math.floor(y / g.cellSize);
     cx = cx < 0 ? 0 : cx >= g.nbCasesX ? g.nbCasesX - 1 : cx;
     cy = cy < 0 ? 0 : cy >= g.nbCasesY ? g.nbCasesY - 1 : cy;
-    this.azote[cy * g.nbCasesX + cx] += quantite * this.intensiteAzote;
+    this.azote[cy * g.nbCasesX + cx] += quantite;
 };
 
 /** Azote libéré par une décomposition de `perte` (biomasse ou valeur de sédiment) en (x, y). */
@@ -110,17 +110,19 @@ Environnement.prototype.mettreAJourAzote = function() {
     if (!cfg.ACTIF) return;
     const g = this.gridCellules;
 
-    // Apports continus
+    // Apports continus d'azote NEUF : les seuls réglés par le curseur (intensiteAzote), avec la réserve du fond.
+    // Le recyclage (excrétion, décomposition) rend ce qui existe déjà et ne dépend pas du curseur.
+    const neuf = this.intensiteAzote;
     const intensiteSrc = this.intensiteSources;
     if (intensiteSrc > 0 && cfg.EMISSION_SOURCE > 0) {
         const ref = CONFIG.SOURCES_HYDROTHERMALES.PUISSANCE || 1;
-        for (const s of this.sources) this.ajouterAzote(s.x, s.y, cfg.EMISSION_SOURCE * (s.puissance / ref) * intensiteSrc);
+        for (const s of this.sources) this.ajouterAzote(s.x, s.y, cfg.EMISSION_SOURCE * (s.puissance / ref) * intensiteSrc * neuf);
     }
-    if (this.cascadeActive) this.ajouterAzote(this.cascadeX, 0, cfg.APPORT_CASCADE);
+    if (this.cascadeActive) this.ajouterAzote(this.cascadeX, 0, cfg.APPORT_CASCADE * neuf);
 
     const ny0 = g.nbCasesY;
     for (const r of this.remonteesAzote()) {
-        const parCase = cfg.REMONTEE_DEBIT * r.force / ny0;
+        const parCase = cfg.REMONTEE_DEBIT * r.force * neuf / ny0;
         for (let cy = 0; cy < ny0; cy++) {   // colonne de trois cases de large, plus faible sur les côtés
             const y = (cy + 0.5) * g.cellSize;
             this.ajouterAzote(r.x, y, parCase * 0.5);
@@ -138,7 +140,10 @@ Environnement.prototype.mettreAJourAzote = function() {
     const d = _azoteTampon.champ;
 
     // 1. Advection par le courant : flux amont aux faces entre cases, conservatif (ce qui part d'une case arrive dans l'autre)
-    if (this.courant > 0) {
+    // Sous-pas : par fort courant, le flux d'une face dépasserait la limite de stabilité (0,25 case) et serait tronqué
+    const fluxMax = this.courant * CONFIG.COURANT.VITESSE_MAX * cfg.VITESSE_TRANSPORT * dt / cs;
+    const sousPas = Math.max(1, Math.ceil(fluxMax / 0.25)), h = dt / sousPas;
+    for (let pas = 0; this.courant > 0 && pas < sousPas; pas++) {
         d.fill(0, 0, n);
         const v = _azoteVitesse;
         for (let cy = 0; cy < ny; cy++) {
@@ -146,13 +151,13 @@ Environnement.prototype.mettreAJourAzote = function() {
                 const i = cy * nx + cx;
                 if (cx < nx - 1) {   // face à droite
                     this.vitesseCourant((cx + 1) * cs, (cy + 0.5) * cs, v);
-                    let f = v.x * cfg.VITESSE_TRANSPORT * dt / cs;
+                    let f = v.x * cfg.VITESSE_TRANSPORT * h / cs;
                     if (f > 0) { f = Math.min(f, 0.25); const q = c[i] * f; d[i] -= q; d[i + 1] += q; }
                     else if (f < 0) { f = Math.min(-f, 0.25); const q = c[i + 1] * f; d[i + 1] -= q; d[i] += q; }
                 }
                 if (cy < ny - 1) {   // face en dessous
                     this.vitesseCourant((cx + 0.5) * cs, (cy + 1) * cs, v);
-                    let f = v.y * cfg.VITESSE_TRANSPORT * dt / cs;
+                    let f = v.y * cfg.VITESSE_TRANSPORT * h / cs;
                     if (f > 0) { f = Math.min(f, 0.25); const q = c[i] * f; d[i] -= q; d[i + nx] += q; }
                     else if (f < 0) { f = Math.min(-f, 0.25); const q = c[i + nx] * f; d[i + nx] -= q; d[i] += q; }
                 }

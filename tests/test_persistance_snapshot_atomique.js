@@ -11,22 +11,12 @@
 // ========================================
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const dir = process.argv[2] || path.join(__dirname, '..');
+const { OK, KO, verifier, bilan } = require('./_outils');
+const charger = () => require('./charger')(dir);
 
-function charger() {
-  const ctx = vm.createContext({ console, crypto: require('crypto').webcrypto, structuredClone });
-  const M = Object.create(Math); M.random = () => { throw new Error('Math.random appelé dans le noyau !'); };
-  ctx.Math = M;
-  const files = require(path.join(dir, 'manifest.js')).fichiers('simulation', 'lancement', 'sauvegarde');
-  vm.runInContext(files.map(f => fs.readFileSync(`${dir}/${f}.js`, 'utf8')).join('\n;\n') + '\n;this.Environnement=Environnement;this.Enregistreur=Enregistreur;this.CONFIG=CONFIG;', ctx);
-  return ctx;
-}
 const ctx = charger();
 const CONFIG = ctx.CONFIG;
 
-let echecs = 0;
-const OK = (m) => console.log('  ✓ ' + m);
-const KO = (m) => { echecs++; console.log('  ✗ ' + m); };
-const verifier = (condition, ok, ko) => condition ? OK(ok) : KO(ko || ok);
 
 // ---------- Outils ----------
 const regler = (env) => { env.chanceSediment = CONFIG.CHANCE_SEDIMENT; env.cascadeActive = true; env.modeSediment = 'auto'; env.modeLumiere = 'auto'; env.courant = 0.3; };
@@ -205,6 +195,4 @@ console.log('\n=== E. RÉGLAGES OBSOLÈTES, CALCULÉS OU PIÉGÉS DANS LE FICHIE
   try { m.enr.restaurerSnapshot(s, m.env); } catch (e) { /* un refus serait acceptable aussi */ }
   verifier(Object.getPrototypeOf(m.env) === protoAvant && typeof m.env.updateLogique === 'function', 'clés __proto__ / méthode dans le monde : sans effet sur l\'environnement');
 }
-
-console.log(`\n=== RÉSULTAT : ${echecs} échec(s) ===`);
-process.exit(echecs ? 1 : 0);
+bilan();

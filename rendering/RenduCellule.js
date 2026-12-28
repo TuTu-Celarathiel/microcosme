@@ -213,6 +213,18 @@ if (adn.peutPhotosynthetiser && adn.peutAbsorber) {
 
     // Organites, dans le repère local de la cellule (origine = centre, rayon = r)
     dessinOrganesDetail: {
+        chimiosynthese: (ctx, c, r, s) => {
+            // Granules orange (réserves de soufre) dans le cytoplasme
+            ctx.fillStyle = "rgba(255, 140, 40, 0.85)";
+            for (let i = 0; i < 5; i++) {
+                const a = RenduCellule._alea(s.seed, i + 60) * Math.PI * 2;
+                const d = r * (0.3 + RenduCellule._alea(s.seed, i + 80) * 0.4);
+                ctx.beginPath();
+                ctx.arc(Math.cos(a) * d, Math.sin(a) * d, r * 0.08, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        },
+
         photosynthetise: (ctx, c, r, s) => {
             const n = Math.min(7, 3 + Math.round(c.adn.photosynthetise * 2));
             for (let i = 0; i < n; i++) {

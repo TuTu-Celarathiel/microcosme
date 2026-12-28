@@ -138,7 +138,7 @@ Cellule.prototype.peutAvaler = function(autre) {
 
 Cellule.prototype.peutChasser = function(autre) {
     if (!this.peutAvaler(autre)) return false;
-    const affame = this.energie < CONFIG.STRESS_FAMINE_SEUIL * this.seuilDivision;
+    const affame = this.estAffamee();
     if (affame || (CONFIG.EPARGNE_PROCHES === 'predateurs' && !estChasseur(autre.adn))) return true;
     const seuil = CONFIG.EPARGNE_PROCHES === 'tres_proches' ? CONFIG.SEUIL_TRES_PROCHES : CONFIG.SEUIL_KIN_EFFECTIF;
     return Cellule.distanceMarqueur(this, autre) >= seuil;

@@ -90,6 +90,8 @@ const CONFIG = {
     
     VITESSE_DECOMPOSITION_CADAVRE_BASE: 0.02, // divisé par taille → grosses cellules durent plus
     VALEUR_MINIMALE_CADAVRE: 5, 		// Évite les poussières
+    // CHOIX DE CONCEPTION : pas de cellules « décomposeuses » à part. Les filtreurs mangent les sédiments, et la
+    // décomposition ci-dessous joue le rôle de bactéries invisibles (elle rend de l'azote à l'eau).
     TAUX_DECOMPOSITION_SEDIMENT: 0,       // > 0 : décomposition PROPORTIONNELLE (fraction de la valeur perdue par frame ; temps caractéristique = 1 / taux). 0 : perte constante ci-dessous.
     SEDIMENT_VALEUR_NEGLIGEABLE: 0.5,     // Seuil en dessous duquel un sédiment est considéré dissipé (loi proportionnelle uniquement)
     VITESSE_DECOMPOSITION_SEDIMENT: 0.002, // Valeur perdue par frame, identique en chute et posé au fond : le sédiment s'accumule au fond (un sédiment standard de 100 dure ~50 000 frames)
@@ -210,6 +212,7 @@ const CONFIG = {
         CAPTURE_PAR_FRAME_MAX: 4,
         SATURATION_ESTOMAC: 1.0,
     },
+    // Malgré son nom, MIN est un multiplicateur : durée = min(MAX, MIN × valeur / VALEUR_SEDIMENT / (1 + 0,3 × absorption))
     DUREE_DIGESTION_SEDIMENT_MIN: 2,    
     DUREE_DIGESTION_SEDIMENT_MAX: 8,   
     EFFICACITE_ABSORPTION: 0.9,		// Part de la valeur d'un sédiment avalé qui devient de l'énergie (le reste est perdu)
@@ -449,6 +452,9 @@ const CONFIG = {
     },
 
     // Stress de famine (seul stress modélisé) : 0 au-dessus de STRESS_FAMINE_SEUIL × seuil de division, puis monte linéairement vers 1 à énergie nulle.
+    // Délai après une naissance ou une division pendant lequel une cellule n'est pas considérée comme affamée : elle sort
+    // d'une division avec environ un quart de son seuil, ce qui est normal et non une carence.
+    DELAI_GRACE_DIVISION: 200,
     STRESS_FAMINE_SEUIL: 0.3,         // Ratio énergie / seuil de division sous lequel la cellule a faim
     STRESS_LISSAGE: 0.14,             // Facteur de la moyenne mobile du stress (mémoire physiologique, non génétique)
     STRESS_DEMI_VIE_DESCENTE: 1200,    // frames pour que la trace d'une famine diminue de moitié une fois la cellule nourrie

@@ -1,6 +1,7 @@
 const { assert, test, neuf, vide, bilan } = require('./_outils');
 
-const preparer = () => { const ctx = neuf(); const env = vide(ctx); return { ctx, c: new ctx.Cellule(400, 100, null, env.rng) }; };
+const preparer = () => { const ctx = neuf(); const env = vide(ctx); const c = new ctx.Cellule(400, 100, null, env.rng); c.age = 1000;   // adulte : hors délai de grâce
+    return { ctx, c }; };
 const avancer = (c, frames, ratio) => { for (let i = 0; i < frames; i++) { c.energie = c.seuilDivision * ratio; c.updateStressLisse(); } };
 
 test('la jauge monte vite pendant une famine et déclenche la réponse', () => {

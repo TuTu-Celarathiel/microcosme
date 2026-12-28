@@ -33,6 +33,7 @@ class InterfaceSimulation {
         this.enregistreur = new Enregistreur();
         this.interfaceEnregistreur = new InterfaceEnregistreur(this.enregistreur, env);
         this.interfacePhylogenie = new InterfacePhylogenie(env);
+        this.interfaceJournal = new InterfaceJournal(this);
 
         // Caméra : zoom (molette), déplacement (glisser), réinitialisation (double-clic).
         // x, y = coin haut-gauche de la zone visible, en coordonnées du monde.
@@ -49,6 +50,8 @@ class InterfaceSimulation {
         this.ecouterSliders();
         this.afficherGraine();
         this.afficherSources();
+        this.pont = new PontWorker(this);   // simulation en arrière-plan quand c'est possible
+        this.interfaceEnregistreur.pont = this.pont;
     }
 
     /** Lance la boucle d'animation. */
@@ -71,6 +74,7 @@ class InterfaceSimulation {
         env.reinitialiser(graine);
         this.afficherReglages();
         this.enregistreur.reinitialiser();
+        this.pont.recharger();
         this.celluleSuivie = null;
         this.interfaceEnregistreur.reinitialiserGraphique();
         this.ecrireInfos('<p class="placeholder">Cliquez sur une cellule dans le monde pour l\'inspecter.</p>');
@@ -91,6 +95,8 @@ class InterfaceSimulation {
             alert(`Ce fichier n'a pas pu être chargé.\n\n${e.message}\n\nLe monde en cours n'a pas été modifié.`);
             return false;
         }
+
+        this.pont.recharger();
 
         // Le nouveau monde est en place : il ne reste qu'à rafraîchir l'affichage (une erreur ici n'est pas un fichier refusé)
         try {
@@ -121,7 +127,9 @@ class InterfaceSimulation {
         this._dernierT = t;
 
         try {
-            if (this.enPause) {
+            if (this.pont.actif) {
+                this._imageWorker(dt);
+            } else if (this.enPause) {
                 this._reste = 0;
                 this._mesurerVitesse(null);
                 this.render();
@@ -158,6 +166,22 @@ class InterfaceSimulation {
         }
         this.majEcranSansAffichage(t);
         requestAnimationFrame((horloge) => this.step(horloge));
+    }
+
+    /** Même cadence qu'en direct, mais le calcul part au worker : ici on demande des pas et on dessine la dernière copie reçue. */
+    _imageWorker(dt) {
+        let pas = 0;
+        if (this.enPause) this._reste = 0;
+        else {
+            this._reste = (this._reste || 0) + dt;
+            while (this._reste >= PAS_SIMULATION_MS) { this._reste -= PAS_SIMULATION_MS; pas += this.vitesseSimulation; }
+        }
+        const sansAffichage = !this.enPause && this.vitesseSimulation > VITESSE_MAX_AFFICHEE;
+        this.pont.image(pas, sansAffichage);
+        if (this.enPause) this._mesurerVitesse(null);
+        else this._mesurerVitesse(this.pont.pasFaits, dt);
+        this.pont.pasFaits = 0;
+        if (!sansAffichage) this.render();
     }
 
     /**

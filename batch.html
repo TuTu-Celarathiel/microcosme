@@ -210,6 +210,10 @@
     env.lumierePic = (opts.lumiere / 100) * CONFIG.ENVIRONNEMENT_FACTEUR_LUMIERE;
     env.chanceSediment = (opts.sediment / 100) * CONFIG.CHANCE_SEDIMENT;
     env.facteurGravite = opts.gravite / 100;
+    // Une variante qui règle ces clés l'emporte sur les champs « Environnement »
+    const impose = (cle) => (opts.surcharges || []).some((s) => s.chemin === cle);
+    if (impose('FACTEUR_PLUIE_DEFAUT')) env.chanceSediment = CONFIG.FACTEUR_PLUIE_DEFAUT * CONFIG.CHANCE_SEDIMENT;
+    if (impose('FACTEUR_GRAVITE_DEFAUT')) env.facteurGravite = CONFIG.FACTEUR_GRAVITE_DEFAUT;
     env.courant = opts.courant / 100;
     env.cascadeActive = opts.cascade;
     if (mode === 'auto') { env.modeLumiere = 'auto'; env.modeSediment = 'auto'; }
@@ -221,13 +225,14 @@
 
     for (let i = 1; i <= frames; i++) {
       env.updateLogique();
-      const N = env.cellules.length;
+      const vivantes = env.cellules.filter((c) => c.vivante);
+      const N = vivantes.length;
       if (N === 0) { extinction = i; break; }
 
       if (i >= debutMesure && i % 250 === 0) {
         const n = { A: 0, F: 0, M: 0, P: 0, C: 0, X: 0 };
         let mv = 0, vac = 0, arm = 0, od = 0, chi = 0, taille = 0;
-        for (const c of env.cellules) {
+        for (const c of vivantes) {
           n[Statistiques.typeDe(c)]++;
           if (c.adn.peutBouger) mv++;
           if (c.adn.peutVacuoles) vac++;
@@ -254,17 +259,17 @@
     }
     surProgres(frames);
 
-    const moy = (k) => echantillons.length ? echantillons.reduce((a, e) => a + e[k], 0) / echantillons.length : 0;
+    const moy = (k) => echantillons.length ? echantillons.reduce((a, e) => a + e[k], 0) / echantillons.length : NaN;
     const Ns = echantillons.map((e) => e.N);
     const Nmoy = moy('N');
-    const Nmin = Ns.length ? Math.min(...Ns) : 0;
-    const Nmax = Ns.length ? Math.max(...Ns) : 0;
+    const Nmin = Ns.length ? Math.min(...Ns) : NaN;
+    const Nmax = Ns.length ? Math.max(...Ns) : NaN;
     return {
-      extinction, N: Nmoy, Nmin, Nmax,
+      extinction, echantillons: echantillons.length, N: Nmoy, Nmin, Nmax,
       A: moy('A'), F: moy('F'), M: moy('M'), P: moy('P'),
       mv: moy('mv'), vac: moy('vac'), arm: moy('arm'), od: moy('od'), chi: moy('chi'),
       taille: moy('taille'), div: moy('div'),
-      inst: Nmoy > 0 ? (Nmax - Nmin) / Nmoy : 0
+      inst: (Nmax - Nmin) / Nmoy
     };
   }
 
@@ -275,7 +280,7 @@
     ['mv', 'Mobiles', 1, true], ['vac', 'Vacuoles', 1, true], ['arm', 'Armure', 1, true], ['od', 'Odorat', 1, true], ['chi', 'Chimio', 1, true],
     ['taille', 'Taille', 1, false], ['div', 'Diversité', 2, false], ['inst', 'Instab.', 2, false]
   ];
-  const fmt = (v, dec, pct) => (pct ? (v * 100) : v).toFixed(dec);
+  const fmt = (v, dec, pct) => Number.isNaN(v) ? 'n/a' : (pct ? (v * 100) : v).toFixed(dec);
 
   let resultats = [];   // un objet par simulation terminée
   let ordreVariantes = [];
@@ -284,7 +289,9 @@
     const lignes = resultats.filter((r) => r.variante === variante && r.mode === mode);
     if (!lignes.length) return null;
     const a = { n: lignes.length, extinctions: lignes.filter((r) => r.extinction > 0).length };
-    for (const [k] of METRIQUES) a[k] = lignes.reduce((s, r) => s + r[k], 0) / lignes.length;
+    // Un monde éteint avant la première mesure ne compte pas pour des zéros : il est signalé par « extinctions »
+    const mesurees = lignes.filter((r) => r.echantillons > 0);
+    for (const [k] of METRIQUES) a[k] = mesurees.length ? mesurees.reduce((s, r) => s + r[k], 0) / mesurees.length : NaN;
     return a;
   }
 
@@ -305,6 +312,7 @@
 
   function deltaHtml(v, ref, dec, pct, bonSens) {
     const d = pct ? (v - ref) * 100 : v - ref;
+    if (Number.isNaN(d)) return '';
     if (Math.abs(d) < Math.pow(10, -dec) / 2) return '<span class="delta">=</span>';
     const signe = d > 0 ? '+' : '−';
     const cls = bonSens === 0 ? '' : ((d > 0) === (bonSens > 0) ? 'pos' : 'neg');
@@ -436,7 +444,7 @@
         appliquerSurcharges(p.v.surcharges);
         const base = framesFaites;
         const r = await simuler(
-          Object.assign({ frames, graine: p.graine, mode: p.mode }, env),
+          Object.assign({ frames, graine: p.graine, mode: p.mode, surcharges: p.v.surcharges }, env),
           (i) => {
             const fait = base + i;
             const frac = fait / framesTotal;

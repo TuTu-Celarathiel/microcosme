@@ -35,6 +35,7 @@ function initialiserControles(ui) {
     const dotEtat = document.getElementById('dotEtat');
     // Met la simulation en pause ou la relance, et met le bouton et le voyant à jour
     window.definirPause = (etat) => {
+        if (!etat && ui.pont?.enPanne) return;   // voir PontWorker.panne
         ui.enPause = etat;
         btnPausePlay.textContent = ui.enPause ? "▶ Play" : "⏸ Pause";
         btnPausePlay.classList.toggle('btn-primary-pause', ui.enPause);
